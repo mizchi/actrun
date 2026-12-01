@@ -1,6 +1,6 @@
 name = "mizchi/actrun"
 
-version = "0.32.0"
+version = "0.32.1"
 
 import {
   "moonbitlang/async@0.22.11",
