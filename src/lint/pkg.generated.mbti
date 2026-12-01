@@ -11,11 +11,11 @@ pub fn apply_preset(String) -> (Bool, Bool)
 
 pub fn build_job_lint_context(@actrun.JobSpec, Array[@actrun.JobSpec]) -> LintContext
 
-pub fn build_lint_context(@actrun.JobSpec, Int, Array[@actrun.JobSpec]) -> LintContext
+pub fn build_lint_context(@actrun.JobSpec, Int32, Array[@actrun.JobSpec]) -> LintContext
 
 pub fn check_dead_code(@actrun.WorkflowSpec) -> Array[LintDiagnostic]
 
-pub fn check_expression(String, LintContext, String, Int, String) -> Array[LintDiagnostic]
+pub fn check_expression(String, LintContext, String, Int32, String) -> Array[LintDiagnostic]
 
 pub fn check_security(@actrun.WorkflowSpec, yaml_text? : String) -> Array[LintDiagnostic]
 
@@ -62,6 +62,7 @@ pub fn workflow_to_shell(@actrun.WorkflowSpec, reusable_workflows? : Map[String,
 // Errors
 
 // Types and methods
+#derive(@debug.Debug)
 pub struct ActionRefToResolve {
   uses : String
   owner : String
@@ -69,19 +70,21 @@ pub struct ActionRefToResolve {
   ref_str : String
   subpath : String
   job_id : String
-  step_index : Int
+  step_index : Int32
   is_sha_pinned : Bool
-} derive(@debug.Debug)
+}
 pub fn ActionRefToResolve::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug)
 pub struct ActionResolution {
   uses : String
   sha : String
   exists : Bool
   error : String
-} derive(@debug.Debug)
+}
 pub fn ActionResolution::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub enum BinaryOp {
   OpAnd
   OpOr
@@ -91,7 +94,7 @@ pub enum BinaryOp {
   OpLe
   OpGt
   OpGe
-} derive(Eq, @debug.Debug)
+}
 pub fn BinaryOp::equal(Self, Self) -> Bool
 pub fn BinaryOp::not_equal(Self, Self) -> Bool
 pub fn BinaryOp::output(Self, &Logger) -> Unit
@@ -99,6 +102,7 @@ pub fn BinaryOp::to_repr(Self) -> @debug.Repr
 pub fn BinaryOp::to_string(Self) -> String
 pub impl Show for BinaryOp
 
+#derive(Eq, @debug.Debug)
 pub enum Expr {
   Literal(ExprLiteral)
   Ident(String)
@@ -107,7 +111,7 @@ pub enum Expr {
   UnaryOp(UnaryOp, Expr)
   BinaryOp(BinaryOp, Expr, Expr)
   FunctionCall(String, Array[Expr])
-} derive(Eq, @debug.Debug)
+}
 pub fn Expr::equal(Self, Self) -> Bool
 pub fn Expr::not_equal(Self, Self) -> Bool
 pub fn Expr::output(Self, &Logger) -> Unit
@@ -115,12 +119,13 @@ pub fn Expr::to_repr(Self) -> @debug.Repr
 pub fn Expr::to_string(Self) -> String
 pub impl Show for Expr
 
+#derive(Eq, @debug.Debug)
 pub enum ExprLiteral {
   LitString(String)
   LitNumber(String)
   LitBool(Bool)
   LitNull
-} derive(Eq, @debug.Debug)
+}
 pub fn ExprLiteral::equal(Self, Self) -> Bool
 pub fn ExprLiteral::not_equal(Self, Self) -> Bool
 pub fn ExprLiteral::output(Self, &Logger) -> Unit
@@ -128,6 +133,7 @@ pub fn ExprLiteral::to_repr(Self) -> @debug.Repr
 pub fn ExprLiteral::to_string(Self) -> String
 pub impl Show for ExprLiteral
 
+#derive(Eq, @debug.Debug)
 pub enum ExprType {
   TyAny
   TyNull
@@ -136,7 +142,7 @@ pub enum ExprType {
   TyString
   TyArray(ExprType)
   TyObject(ObjectKind)
-} derive(Eq, @debug.Debug)
+}
 pub fn ExprType::equal(Self, Self) -> Bool
 pub fn ExprType::not_equal(Self, Self) -> Bool
 pub fn ExprType::output(Self, &Logger) -> Unit
@@ -148,14 +154,15 @@ pub struct LintContext {
   contexts : Map[String, ExprType]
 }
 
+#derive(Eq, @debug.Debug)
 pub struct LintDiagnostic {
   severity : Severity
   code : String
   message : String
   job_id : String
-  step_index : Int
+  step_index : Int32
   field : String
-} derive(Eq, @debug.Debug)
+}
 pub fn LintDiagnostic::equal(Self, Self) -> Bool
 pub fn LintDiagnostic::format(Self) -> String
 pub fn LintDiagnostic::not_equal(Self, Self) -> Bool
@@ -164,18 +171,20 @@ pub fn LintDiagnostic::to_repr(Self) -> @debug.Repr
 pub fn LintDiagnostic::to_string(Self) -> String
 pub impl Show for LintDiagnostic
 
+#derive(@debug.Debug)
 pub struct LintOptions {
   strict : Bool
   online : Bool
   yaml_text : String
-} derive(@debug.Debug)
+}
 pub fn LintOptions::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub enum ObjectKind {
   Strict(Map[String, ExprType])
   Loose(Map[String, ExprType], ExprType)
   MapObj(ExprType)
-} derive(Eq, @debug.Debug)
+}
 pub fn ObjectKind::equal(Self, Self) -> Bool
 pub fn ObjectKind::not_equal(Self, Self) -> Bool
 pub fn ObjectKind::output(Self, &Logger) -> Unit
@@ -183,10 +192,11 @@ pub fn ObjectKind::to_repr(Self) -> @debug.Repr
 pub fn ObjectKind::to_string(Self) -> String
 pub impl Show for ObjectKind
 
+#derive(Eq, @debug.Debug)
 pub enum Severity {
   Error
   Warning
-} derive(Eq, @debug.Debug)
+}
 pub fn Severity::equal(Self, Self) -> Bool
 pub fn Severity::not_equal(Self, Self) -> Bool
 pub fn Severity::output(Self, &Logger) -> Unit
@@ -194,9 +204,10 @@ pub fn Severity::to_repr(Self) -> @debug.Repr
 pub fn Severity::to_string(Self) -> String
 pub impl Show for Severity
 
+#derive(Eq, @debug.Debug)
 pub enum UnaryOp {
   OpNot
-} derive(Eq, @debug.Debug)
+}
 pub fn UnaryOp::equal(Self, Self) -> Bool
 pub fn UnaryOp::not_equal(Self, Self) -> Bool
 pub fn UnaryOp::output(Self, &Logger) -> Unit

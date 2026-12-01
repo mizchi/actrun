@@ -1,6 +1,6 @@
 ///|
 struct E2eProcessResult {
-  code : Int
+  code : Int32
   stdout : String
   stderr : String
 }
@@ -205,7 +205,9 @@ fn e2e_fixture_dir(name : String) -> String {
 
 ///|
 fn e2e_cli_executable() -> String {
-  e2e_absolute_path("_build/native/debug/build/cmd/actrun/actrun.exe")
+  e2e_absolute_path(
+    "_build/native/debug/build/mizchi/actrun/cmd/actrun/actrun.exe",
+  )
 }
 
 ///|
@@ -289,7 +291,7 @@ async fn e2e_run_env(
   cmd : String,
   args : Array[String],
   cwd : String,
-  env? : Map[String, String] = Map([]),
+  env~ : Map[String, String] = Map([]),
 ) -> E2eProcessResult {
   let command_args : Array[String] = []
   for key, value in env {
@@ -314,7 +316,7 @@ async fn e2e_require_ok(
   cmd : String,
   args : Array[String],
   cwd : String,
-  env? : Map[String, String] = Map([]),
+  env~ : Map[String, String] = Map([]),
 ) -> Unit {
   let result = e2e_run_env(cmd, args, cwd, env~)
   if result.code != 0 {
@@ -415,7 +417,7 @@ async fn e2e_prepare_git_repo_with_single_file(
 #cfg(target="native")
 async fn e2e_prepare_git_checkout_workspace_with_submodules(
   path : String,
-  recursive? : Bool = false,
+  recursive~ : Bool = false,
 ) -> Unit {
   e2e_prepare_git_checkout_workspace(path)
   let child_repo = e2e_join_path(e2e_parent_dir(path), "submodule-child")
@@ -660,7 +662,7 @@ async fn e2e_prepare_fake_wasm_bin(
 async fn e2e_prepare_fake_docker_bin(
   workspace : String,
   log_path : String,
-  inspect_sequence? : String = "healthy",
+  inspect_sequence~ : String = "healthy",
 ) -> String {
   let bin_dir = e2e_join_path(workspace, "bin")
   e2e_ensure_dir(bin_dir)
@@ -815,7 +817,7 @@ async fn e2e_prepare_fake_docker_bin(
 #cfg(target="native")
 async fn e2e_run_cli(
   args : Array[String],
-  env? : Map[String, String] = Map([]),
+  env~ : Map[String, String] = Map([]),
 ) -> E2eProcessResult {
   let effective_env = env
   if effective_env.get("ACTRUN_TRUST") is None {
@@ -857,7 +859,7 @@ fn e2e_commit_repo_files(
   files : Array[E2eRepoFile],
   message : String,
   timestamp : Int64,
-  init? : Bool = false,
+  init~ : Bool = false,
 ) -> String {
   let fs = @bitosfs.OsFs::new()
   e2e_ensure_dir(repo_root)

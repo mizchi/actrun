@@ -168,7 +168,7 @@ fn exec_prune_sparse_checkout(
 }
 
 ///|
-fn parse_checkout_fetch_depth(value : String) -> Int? {
+fn parse_checkout_fetch_depth(value : String) -> Int32? {
   let trimmed = value.trim(chars=" \t\r\n").to_owned()
   if trimmed.length() == 0 {
     return Some(1)
@@ -222,7 +222,7 @@ async fn exec_git_command_text(
   git_bin : String,
   args : Array[String],
   cwd : String,
-) -> (Int, String, String) {
+) -> (Int32, String, String) {
   run_command(git_bin, args, cwd~)
 }
 
@@ -246,13 +246,13 @@ async fn exec_git_clone_into(
   git_bin : String,
   source_root : String,
   temp_root : String,
-  fetch_depth : Int,
-  ref_name? : String = "",
-  fetch_tags? : Bool = true,
-  show_progress? : Bool = false,
-  clone_url? : String = "",
-  filter? : String = "",
-) -> (Int, String, String) {
+  fetch_depth : Int32,
+  ref_name~ : String = "",
+  fetch_tags~ : Bool = true,
+  show_progress~ : Bool = false,
+  clone_url~ : String = "",
+  filter~ : String = "",
+) -> (Int32, String, String) {
   let args : Array[String] = ["clone"]
   if !show_progress {
     args.push("--quiet")
@@ -290,7 +290,7 @@ async fn exec_git_update_submodules(
   git_bin : String,
   repo_root : String,
   submodules_mode : String,
-) -> (Int, String, String) {
+) -> (Int32, String, String) {
   if submodules_mode.length() == 0 {
     return (0, "", "")
   }
@@ -364,17 +364,17 @@ async fn exec_git_clone_checkout(
   workspace_root : String,
   source_root : String,
   checkout_root : String,
-  fetch_depth : Int,
+  fetch_depth : Int32,
   resolved_plan_env : Map[String, String],
-  clean? : Bool = true,
-  allow_destructive_clean? : Bool = false,
-  fetch_tags? : Bool = true,
-  show_progress? : Bool = false,
-  persist_credentials? : Bool = true,
-  set_safe_directory? : Bool = true,
-  lfs? : Bool = false,
-  clone_url? : String = "",
-  filter? : String = "",
+  clean~ : Bool = true,
+  allow_destructive_clean~ : Bool = false,
+  fetch_tags~ : Bool = true,
+  show_progress~ : Bool = false,
+  persist_credentials~ : Bool = true,
+  set_safe_directory~ : Bool = true,
+  lfs~ : Bool = false,
+  clone_url~ : String = "",
+  filter~ : String = "",
 ) -> TaskRunReport? {
   let temp_root = checkout_temp_root(workspace_root, plan.id)
   let git_bin = configured_exec_bin("ACTRUN_GIT_BIN", resolved_plan_env, "git")
@@ -634,7 +634,7 @@ async fn execute_builtin_checkout_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
-  allow_destructive_clean? : Bool = false,
+  allow_destructive_clean~ : Bool = false,
 ) -> TaskRunReport {
   if action.kind != "checkout" {
     return task_report_failure(

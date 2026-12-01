@@ -1,0 +1,3 @@
+[submodule "vendor/jq"]
+	path = vendor/jq
+	url = https://github.com/mizchi/jq.git

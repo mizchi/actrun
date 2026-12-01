@@ -178,7 +178,7 @@ fn check_permissions(
 fn check_permissions_spec(
   perms : @ar.PermissionsSpec,
   job_id : String,
-  step_index : Int,
+  step_index : Int32,
   diagnostics : Array[LintDiagnostic],
 ) -> Unit {
   // Check for write-all
@@ -421,7 +421,7 @@ fn check_secrets_to_third_party(
 /// Run all security checks on a workflow
 pub fn check_security(
   workflow : @ar.WorkflowSpec,
-  yaml_text? : String = "",
+  yaml_text~ : String = "",
 ) -> Array[LintDiagnostic] {
   let diagnostics : Array[LintDiagnostic] = []
   check_script_injection(workflow, diagnostics)

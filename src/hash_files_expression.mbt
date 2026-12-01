@@ -2,7 +2,7 @@
 fn if_function_arguments_at_least(
   expression : String,
   function_name : String,
-  min_arity : Int,
+  min_arity : Int32,
 ) -> Array[String]? {
   let trimmed = strip_if_outer_parens(expression)
   let lower = trimmed.to_lower()

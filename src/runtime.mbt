@@ -227,7 +227,7 @@ pub fn materialize_bit_push_workspace(
   repo_root : String,
   event : PushEvent,
   workspace_root : String,
-  remote_url? : String = "",
+  remote_url~ : String = "",
 ) -> BitWorkspaceResult {
   let detected = @bitlib.detect_git_dir(rfs, repo_root)
   guard detected is Some((git_dir, _is_bare)) else {
@@ -278,7 +278,7 @@ pub fn materialize_bit_push_workspace_native(
   repo_root : String,
   event : PushEvent,
   workspace_root : String,
-  remote_url? : String = "",
+  remote_url~ : String = "",
 ) -> BitWorkspaceResult {
   let fs = @bitosfs.OsFs::new()
   materialize_bit_push_workspace(

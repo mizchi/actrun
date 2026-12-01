@@ -2,7 +2,7 @@
 /// Shell parser - parses tokens into AST
 pub struct Parser {
   tokens : Array[Token]
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
@@ -528,8 +528,8 @@ fn token_kind_matches(actual : TokenKind, expected : TokenKind) -> Bool {
 /// Parser errors
 pub suberror ParseError {
   LexError(String)
-  UnexpectedToken(String, String, Int, Int) // got, expected, line, col
-  ExpectedWord(Int, Int)
+  UnexpectedToken(String, String, Int32, Int32) // got, expected, line, col
+  ExpectedWord(Int32, Int32)
   UnexpectedEof
 }
 

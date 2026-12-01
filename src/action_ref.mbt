@@ -21,9 +21,9 @@ pub struct BackendCapabilities {
 
 ///|
 pub fn new_backend_capabilities(
-  host? : Bool = false,
-  docker? : Bool = false,
-  wasm? : Bool = false,
+  host~ : Bool = false,
+  docker~ : Bool = false,
+  wasm~ : Bool = false,
 ) -> BackendCapabilities {
   { host, docker, wasm, }
 }
@@ -48,7 +48,7 @@ pub struct ActionResolutionResult {
 }
 
 ///|
-fn substring(text : String, start : Int, end_ : Int) -> String {
+fn substring(text : String, start : Int32, end_ : Int32) -> String {
   String::unsafe_substring(text, start~, end=end_)
 }
 

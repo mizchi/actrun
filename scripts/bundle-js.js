@@ -59,14 +59,14 @@ function bundle({ label, inputs, output, prelude, shebang, executable, minify: d
 }
 
 const cliInputs = [
-  path.join(root, '_build', 'js', 'release', 'build', 'cmd', 'actrun', 'actrun.js'),
-  path.join(root, '_build', 'js', 'debug', 'build', 'cmd', 'actrun', 'actrun.js'),
+  path.join(root, '_build', 'js', 'release', 'build', 'mizchi', 'actrun', 'cmd', 'actrun', 'actrun.js'),
+  path.join(root, '_build', 'js', 'debug', 'build', 'mizchi', 'actrun', 'cmd', 'actrun', 'actrun.js'),
 ];
 cliInputs.hint = 'moon build --release src/cmd/actrun --target js';
 
 const libInputs = [
-  path.join(root, '_build', 'js', 'release', 'build', 'actrun.js'),
-  path.join(root, '_build', 'js', 'debug', 'build', 'actrun.js'),
+  path.join(root, '_build', 'js', 'release', 'build', 'mizchi', 'actrun', 'actrun.js'),
+  path.join(root, '_build', 'js', 'debug', 'build', 'mizchi', 'actrun', 'actrun.js'),
 ];
 libInputs.hint = 'moon build --release src --target js';
 

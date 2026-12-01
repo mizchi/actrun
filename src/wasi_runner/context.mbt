@@ -8,14 +8,14 @@ pub struct WasiContext {
   workdir : String
   stdout_buf : Array[String]
   stderr_buf : Array[String]
-  exit_code : Int
+  exit_code : Int32
 }
 
 ///|
 pub fn WasiContext::new(
-  env? : Map[String, String] = Map([]),
-  inputs? : Map[String, String] = Map([]),
-  workdir? : String = "/workspace",
+  env~ : Map[String, String] = Map([]),
+  inputs~ : Map[String, String] = Map([]),
+  workdir~ : String = "/workspace",
 ) -> WasiContext {
   let merged_env : Map[String, String] = Map([])
   for k, v in env {
@@ -63,14 +63,15 @@ pub fn WasiContext::get_env_updates(self : WasiContext) -> Map[String, String] {
 }
 
 ///|
+#derive(ToJson, Debug)
 pub struct WasiRunResult {
   status : String // "success" | "failed"
-  exit_code : Int
+  exit_code : Int32
   stdout : String
   stderr : String
   outputs : Map[String, String]
   env_updates : Map[String, String]
-} derive(ToJson, Debug)
+}
 
 ///|
 pub extend WasiRunResult with ToJson::{to_json}
@@ -99,7 +100,7 @@ fn to_upper(s : String) -> String {
   let buf = StringBuilder()
   for ch in s {
     if ch >= 'a' && ch <= 'z' {
-      buf.write_char(Int::unsafe_to_char(ch.to_int() - 32))
+      buf.write_char(Int32::unsafe_to_char(ch.to_int() - 32))
     } else {
       buf.write_char(ch)
     }

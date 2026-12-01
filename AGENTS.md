@@ -16,7 +16,7 @@ just info      # generate type definition files
 
 ## Project Structure
 
-- `moon.mod` - Module definition (a copy for the Nix build lives in `nix/moon.mod.json`)
+- `moon.mod` - Module definition shared by MoonBit and the Nix build
 - `moon.pkg` - Package dependencies (per directory)
 - `*.mbt` - Source files
 - `*_test.mbt` - Blackbox test files

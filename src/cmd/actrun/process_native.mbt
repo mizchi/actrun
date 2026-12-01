@@ -3,8 +3,8 @@
 async fn run_command(
   cmd : String,
   args : Array[String],
-  cwd? : String = ".",
-) -> (Int, String, String) {
+  cwd~ : String = ".",
+) -> (Int32, String, String) {
   let (code, stdout, stderr) = try
     @process.collect_output(cmd, args, cwd~)
   catch {

@@ -1,6 +1,6 @@
 ///|
 priv struct YamlLine {
-  indent : Int
+  indent : Int32
   text : String
   raw : String
 }
@@ -22,12 +22,12 @@ priv enum YamlValue {
 ///|
 priv struct WorkflowYamlParser {
   lines : Array[YamlLine]
-  mut idx : Int
+  mut idx : Int32
   errors : Array[String]
 }
 
 ///|
-fn count_indent(raw : String, line_no : Int, errors : Array[String]) -> Int {
+fn count_indent(raw : String, line_no : Int32, errors : Array[String]) -> Int32 {
   let mut indent = 0
   while indent < raw.length() {
     let ch = raw.unsafe_get(indent)
@@ -282,7 +282,7 @@ fn parse_inline_value(text : String) -> YamlValue {
 ///|
 fn WorkflowYamlParser::parse_block_scalar(
   self : WorkflowYamlParser,
-  parent_indent : Int,
+  parent_indent : Int32,
   folded : Bool,
 ) -> YamlValue {
   let scalar_lines : Array[String] = []
@@ -328,7 +328,7 @@ fn WorkflowYamlParser::parse_block_scalar(
 fn WorkflowYamlParser::parse_mapping_entry(
   self : WorkflowYamlParser,
   text : String,
-  expected_indent : Int,
+  expected_indent : Int32,
 ) -> (String, YamlValue)? {
   match split_key_value(text) {
     Some((raw_key, value_text)) => {
@@ -366,7 +366,7 @@ fn WorkflowYamlParser::parse_mapping_entry(
 ///|
 fn WorkflowYamlParser::parse_mapping(
   self : WorkflowYamlParser,
-  indent : Int,
+  indent : Int32,
 ) -> YamlValue {
   let fields : Array[YamlField] = []
   while true {
@@ -388,7 +388,7 @@ fn WorkflowYamlParser::parse_mapping(
 ///|
 fn WorkflowYamlParser::parse_sequence(
   self : WorkflowYamlParser,
-  indent : Int,
+  indent : Int32,
 ) -> YamlValue {
   let values : Array[YamlValue] = []
   while true {
@@ -441,7 +441,7 @@ fn WorkflowYamlParser::parse_sequence(
 ///|
 fn WorkflowYamlParser::parse_block(
   self : WorkflowYamlParser,
-  indent : Int,
+  indent : Int32,
 ) -> YamlValue {
   self.skip_ignorable()
   if self.idx >= self.lines.length() {
@@ -595,7 +595,7 @@ fn yaml_as_optional_int(
   value : YamlValue?,
   errors : Array[String],
   ctx : String,
-) -> Int? {
+) -> Int32? {
   match value {
     Some(Str(text)) => {
       let trimmed = text.trim(chars=" \t\r\n").to_owned()
@@ -650,7 +650,7 @@ fn yaml_as_string_map_list(
 ///|
 fn matrix_product_rows(
   axes : Array[(String, Array[String])],
-  idx : Int,
+  idx : Int32,
   current : Map[String, String],
   rows : Array[Map[String, String]],
 ) -> Unit {

@@ -97,8 +97,8 @@ async fn executor_test_run_env(
   cmd : String,
   args : Array[String],
   cwd : String,
-  env? : Map[String, String] = Map([]),
-) -> (Int, String, String) {
+  env~ : Map[String, String] = Map([]),
+) -> (Int32, String, String) {
   let command_args : Array[String] = []
   for key, value in env {
     command_args.push(key + "=" + value)
@@ -122,7 +122,7 @@ async fn executor_test_require_ok(
   cmd : String,
   args : Array[String],
   cwd : String,
-  env? : Map[String, String] = Map([]),
+  env~ : Map[String, String] = Map([]),
 ) -> Unit {
   let (code, stdout, stderr) = executor_test_run_env(cmd, args, cwd, env~)
   if code != 0 {
@@ -261,7 +261,7 @@ async fn prepare_git_repo_with_single_file(
 #cfg(target="native")
 async fn prepare_git_checkout_workspace_with_submodules(
   name : String,
-  recursive? : Bool = false,
+  recursive~ : Bool = false,
 ) -> String {
   let workspace = prepare_git_checkout_workspace(name)
   let child_repo = prepare_git_repo_with_single_file(
@@ -312,7 +312,7 @@ fn prepare_cached_github_action_root_for_executor(
   owner : String,
   repo : String,
   version : String,
-  subpath? : String = "",
+  subpath~ : String = "",
 ) -> String raise {
   ensure_dir("_build")
   ensure_dir("_build/actrun")

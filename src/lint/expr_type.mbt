@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Debug)
 pub enum ExprType {
   TyAny
   TyNull
@@ -7,14 +8,15 @@ pub enum ExprType {
   TyString
   TyArray(ExprType)
   TyObject(ObjectKind)
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub enum ObjectKind {
   Strict(Map[String, ExprType])
   Loose(Map[String, ExprType], ExprType)
   MapObj(ExprType)
-} derive(Eq, Debug)
+}
 
 ///|
 pub impl Show for ExprType with fn output(self, logger) {

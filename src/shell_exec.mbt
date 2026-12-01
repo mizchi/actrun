@@ -9,7 +9,7 @@ pub struct ShellEnv {
   mut cwd : String
   stdout_buf : Array[String]
   stderr_buf : Array[String]
-  mut exit_code : Int
+  mut exit_code : Int32
   mut exit_called : Bool
   // File write function — allows MemFs or real FS
   write_file : (String, String, Bool) -> Bool // (path, content, append) -> ok
@@ -23,13 +23,13 @@ pub struct ShellEnv {
 ///|
 pub fn new_shell_env(
   vars : Map[String, String],
-  cwd? : String = "/",
-  write_file? : (String, String, Bool) -> Bool = fn(_, _, _) { false },
-  read_file? : (String) -> String? = fn(_) { None },
-  file_exists? : (String) -> Bool = fn(_) { false },
-  is_dir? : (String) -> Bool = fn(_) { false },
-  mkdir? : (String) -> Bool = fn(_) { false },
-  remove? : (String) -> Bool = fn(_) { false },
+  cwd~ : String = "/",
+  write_file~ : (String, String, Bool) -> Bool = fn(_, _, _) { false },
+  read_file~ : (String) -> String? = fn(_) { None },
+  file_exists~ : (String) -> Bool = fn(_) { false },
+  is_dir~ : (String) -> Bool = fn(_) { false },
+  mkdir~ : (String) -> Bool = fn(_) { false },
+  remove~ : (String) -> Bool = fn(_) { false },
 ) -> ShellEnv {
   {
     vars,
@@ -48,7 +48,7 @@ pub fn new_shell_env(
 }
 
 ///|
-pub fn shell_exec(env : ShellEnv, script : String) -> Int {
+pub fn shell_exec(env : ShellEnv, script : String) -> Int32 {
   let list = @sh.parse_list(script) catch {
     err => {
       env.stderr_buf.push("parse error: " + err.to_string() + "\n")
@@ -70,12 +70,12 @@ pub fn shell_stderr(env : ShellEnv) -> String {
 
 ///|
 #warnings("-deprecated")
-fn shell_parse_int(value : StringView) -> Int raise {
+fn shell_parse_int(value : StringView) -> Int32 raise {
   @string.parse_int(value)
 }
 
 ///|
-fn exec_command_list(env : ShellEnv, list : @sh.CommandList) -> Int {
+fn exec_command_list(env : ShellEnv, list : @sh.CommandList) -> Int32 {
   let mut code = exec_pipeline(env, list.first)
   env.exit_code = code
   for item in list.rest {
@@ -109,7 +109,7 @@ fn exec_command_list(env : ShellEnv, list : @sh.CommandList) -> Int {
 }
 
 ///|
-fn exec_pipeline(env : ShellEnv, pipeline : @sh.Pipeline) -> Int {
+fn exec_pipeline(env : ShellEnv, pipeline : @sh.Pipeline) -> Int32 {
   if pipeline.commands.length() == 1 {
     let code = exec_command(env, pipeline.commands[0])
     return if pipeline.bang { if code == 0 { 1 } else { 0 } } else { code }
@@ -142,7 +142,7 @@ fn exec_pipeline(env : ShellEnv, pipeline : @sh.Pipeline) -> Int {
 }
 
 ///|
-fn exec_command(env : ShellEnv, cmd : @sh.Command) -> Int {
+fn exec_command(env : ShellEnv, cmd : @sh.Command) -> Int32 {
   if env.exit_called {
     return env.exit_code
   }
@@ -159,7 +159,7 @@ fn exec_command(env : ShellEnv, cmd : @sh.Command) -> Int {
 }
 
 ///|
-fn exec_simple(env : ShellEnv, cmd : @sh.SimpleCommand) -> Int {
+fn exec_simple(env : ShellEnv, cmd : @sh.SimpleCommand) -> Int32 {
   // Handle variable assignments
   for assign in cmd.assigns {
     let (name, word) = assign
@@ -211,7 +211,7 @@ fn exec_simple(env : ShellEnv, cmd : @sh.SimpleCommand) -> Int {
 }
 
 ///|
-fn exec_if(env : ShellEnv, clause : @sh.IfClause) -> Int {
+fn exec_if(env : ShellEnv, clause : @sh.IfClause) -> Int32 {
   if exec_command_list(env, clause.condition) == 0 {
     return exec_command_list(env, clause.then_body)
   }
@@ -228,7 +228,7 @@ fn exec_if(env : ShellEnv, clause : @sh.IfClause) -> Int {
 }
 
 ///|
-fn exec_while(env : ShellEnv, clause : @sh.WhileClause) -> Int {
+fn exec_while(env : ShellEnv, clause : @sh.WhileClause) -> Int32 {
   let mut code = 0
   if clause.is_until {
     while exec_command_list(env, clause.condition) != 0 && !env.exit_called {
@@ -243,7 +243,7 @@ fn exec_while(env : ShellEnv, clause : @sh.WhileClause) -> Int {
 }
 
 ///|
-fn exec_for(env : ShellEnv, clause : @sh.ForClause) -> Int {
+fn exec_for(env : ShellEnv, clause : @sh.ForClause) -> Int32 {
   let words = match clause.words {
     Some(ws) => {
       let result : Array[String] = []
@@ -266,7 +266,7 @@ fn exec_for(env : ShellEnv, clause : @sh.ForClause) -> Int {
 }
 
 ///|
-fn exec_builtin(env : ShellEnv, name : String, args : Array[String]) -> Int {
+fn exec_builtin(env : ShellEnv, name : String, args : Array[String]) -> Int32 {
   match name {
     "echo" => builtin_echo(env, args)
     "printf" => builtin_printf(env, args)
@@ -314,7 +314,7 @@ fn exec_builtin(env : ShellEnv, name : String, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_echo(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_echo(env : ShellEnv, args : Array[String]) -> Int32 {
   let mut newline = true
   let mut start = 0
   if args.length() > 0 && args[0] == "-n" {
@@ -333,7 +333,7 @@ fn builtin_echo(env : ShellEnv, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_printf(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_printf(env : ShellEnv, args : Array[String]) -> Int32 {
   if args.length() == 0 {
     return 0
   }
@@ -416,7 +416,7 @@ fn shell_printf_expand(fmt : String, args : Array[String]) -> String {
 }
 
 ///|
-fn builtin_cat(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_cat(env : ShellEnv, args : Array[String]) -> Int32 {
   for arg in args {
     let path = resolve_path(env.cwd, arg)
     match (env.read_file)(path) {
@@ -431,7 +431,7 @@ fn builtin_cat(env : ShellEnv, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_mkdir(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_mkdir(env : ShellEnv, args : Array[String]) -> Int32 {
   for arg in args {
     if arg == "-p" {
       continue
@@ -443,7 +443,7 @@ fn builtin_mkdir(env : ShellEnv, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_cd(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_cd(env : ShellEnv, args : Array[String]) -> Int32 {
   if args.length() == 0 {
     return 0
   }
@@ -458,13 +458,13 @@ fn builtin_cd(env : ShellEnv, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_pwd(env : ShellEnv) -> Int {
+fn builtin_pwd(env : ShellEnv) -> Int32 {
   env.stdout_buf.push(env.cwd + "\n")
   0
 }
 
 ///|
-fn builtin_rm(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_rm(env : ShellEnv, args : Array[String]) -> Int32 {
   for arg in args {
     if arg.has_prefix("-") {
       continue
@@ -476,7 +476,7 @@ fn builtin_rm(env : ShellEnv, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_cp(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_cp(env : ShellEnv, args : Array[String]) -> Int32 {
   let files : Array[String] = []
   for arg in args {
     if !arg.has_prefix("-") {
@@ -498,7 +498,7 @@ fn builtin_cp(env : ShellEnv, args : Array[String]) -> Int {
 }
 
 ///|
-fn builtin_test(env : ShellEnv, args : Array[String]) -> Int {
+fn builtin_test(env : ShellEnv, args : Array[String]) -> Int32 {
   ignore(env)
   let args : Array[String] = if args.length() > 0 &&
     args[args.length() - 1] == "]" {
@@ -585,7 +585,7 @@ fn resolve_path(cwd : String, path : String) -> String {
 }
 
 ///|
-fn shell_find_char(s : String, target : Char) -> Int? {
+fn shell_find_char(s : String, target : Char) -> Int32? {
   let target_code = target.to_int().to_uint16()
   let mut idx = 0
   while idx < s.length() {
@@ -598,12 +598,12 @@ fn shell_find_char(s : String, target : Char) -> Int? {
 }
 
 ///|
-fn shell_text_slice(s : String, start : Int, end_ : Int) -> String {
+fn shell_text_slice(s : String, start : Int32, end_ : Int32) -> String {
   String::unsafe_substring(s, start~, end=end_)
 }
 
 ///|
-fn shell_array_slice(arr : Array[String], start : Int) -> Array[String] {
+fn shell_array_slice(arr : Array[String], start : Int32) -> Array[String] {
   let result : Array[String] = []
   let mut idx = start
   while idx < arr.length() {
@@ -614,6 +614,6 @@ fn shell_array_slice(arr : Array[String], start : Int) -> Array[String] {
 }
 
 ///|
-fn shell_char_at(s : String, idx : Int) -> Char {
-  Int::unsafe_to_char(s.unsafe_get(idx).to_int())
+fn shell_char_at(s : String, idx : Int32) -> Char {
+  Int32::unsafe_to_char(s.unsafe_get(idx).to_int())
 }

@@ -1,18 +1,20 @@
 ///|
+#derive(Eq, Debug)
 pub enum Severity {
   Error
   Warning
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub struct LintDiagnostic {
   severity : Severity
   code : String
   message : String
   job_id : String
-  step_index : Int
+  step_index : Int32
   field : String
-} derive(Eq, Debug)
+}
 
 ///|
 pub impl Show for Severity with fn output(self, logger) {

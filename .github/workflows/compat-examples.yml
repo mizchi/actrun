@@ -39,8 +39,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - name: Checkout bit dependency
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
+        with:
+          submodules: true
       - name: Install MoonBit CLI
         uses: ./.github/actions/setup-moonbit
       - name: Moon update
@@ -100,8 +100,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - name: Checkout bit dependency
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
+        with:
+          submodules: true
       - name: Install MoonBit CLI
         uses: ./.github/actions/setup-moonbit
       - name: Moon update
@@ -125,8 +125,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - name: Checkout bit dependency
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
+        with:
+          submodules: true
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@d96bc962e61b3049ce8128d03d57a1144fa96539 # main
       - name: Install MoonBit CLI

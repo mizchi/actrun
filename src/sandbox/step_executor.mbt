@@ -1,19 +1,20 @@
 ///|
+#derive(ToJson, Debug)
 pub struct StepResult {
   status : String // "success" | "failed" | "skipped"
-  exit_code : Int
+  exit_code : Int32
   stdout : String
   stderr : String
   outputs : Map[String, String]
   env_updates : Map[String, String]
-} derive(ToJson, Debug)
+}
 
 ///|
 pub fn execute_shell_step(
   script : String,
   fs : &Fs,
-  env? : Map[String, String] = Map([]),
-  workdir? : String = "/workspace",
+  env~ : Map[String, String] = Map([]),
+  workdir~ : String = "/workspace",
 ) -> StepResult {
   let output_path = workdir + "/github_output"
   let env_path = workdir + "/github_env"

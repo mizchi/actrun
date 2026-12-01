@@ -471,8 +471,8 @@ async fn prefetch_workflow_dependencies(
 pub async fn prefetch_workflow_github_actions_native(
   workflow : WorkflowSpec,
   workspace_root : String,
-  git_bin? : String? = None,
-  github_base_url? : String? = None,
+  git_bin~ : String? = None,
+  github_base_url~ : String? = None,
 ) -> GitHubActionPrefetchResult {
   let fetched : Array[String] = []
   let errors : Array[String] = []

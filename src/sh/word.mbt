@@ -63,8 +63,8 @@ pub fn parse_word_parts(s : String) -> Word {
 /// Parse inside double quotes, returns (parts, end_position)
 fn parse_double_quoted(
   chars : Array[Char],
-  start : Int,
-) -> (Array[WordPart], Int) {
+  start : Int32,
+) -> (Array[WordPart], Int32) {
   let parts : Array[WordPart] = []
   let mut i = start
   let buf = StringBuilder()
@@ -124,7 +124,7 @@ fn parse_double_quoted(
 
 ///|
 /// Parse a variable starting at position i (which is $)
-fn parse_variable(chars : Array[Char], start : Int) -> (WordPart, Int) {
+fn parse_variable(chars : Array[Char], start : Int32) -> (WordPart, Int32) {
   let mut i = start + 1 // skip $
   if i >= chars.length() {
     // Just a bare $ at end
@@ -246,7 +246,7 @@ fn string_to_chars(s : String) -> Array[Char] {
 }
 
 ///|
-fn chars_to_string(chars : Array[Char], start : Int, end : Int) -> String {
+fn chars_to_string(chars : Array[Char], start : Int32, end : Int32) -> String {
   let buf = StringBuilder()
   for i = start; i < end && i < chars.length(); i = i + 1 {
     buf.write_char(chars[i])
@@ -255,7 +255,7 @@ fn chars_to_string(chars : Array[Char], start : Int, end : Int) -> String {
 }
 
 ///|
-fn find_char_from(chars : Array[Char], target : Char, start : Int) -> Int? {
+fn find_char_from(chars : Array[Char], target : Char, start : Int32) -> Int32? {
   for i = start; i < chars.length(); i = i + 1 {
     if chars[i] == target {
       return Some(i)

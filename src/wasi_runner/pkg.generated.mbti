@@ -3,6 +3,7 @@ package "mizchi/actrun/wasi_runner"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -28,7 +29,7 @@ pub struct WasiContext {
   workdir : String
   stdout_buf : Array[String]
   stderr_buf : Array[String]
-  exit_code : Int
+  exit_code : Int32
 }
 pub fn WasiContext::collect_result(Self) -> WasiRunResult
 pub fn WasiContext::get_env_updates(Self) -> Map[String, String]
@@ -37,15 +38,16 @@ pub fn WasiContext::get_stderr(Self) -> String
 pub fn WasiContext::get_stdout(Self) -> String
 pub fn WasiContext::new(env? : Map[String, String], inputs? : Map[String, String], workdir? : String) -> Self
 
+#derive(@debug.Debug, @json.ToJson)
 pub struct WasiRunResult {
   status : String
-  exit_code : Int
+  exit_code : Int32
   stdout : String
   stderr : String
   outputs : Map[String, String]
   env_updates : Map[String, String]
-} derive(ToJson, @debug.Debug)
-pub fn WasiRunResult::to_json(Self) -> Json
+}
+pub fn WasiRunResult::to_json(Self) -> @json.Json
 pub fn WasiRunResult::to_repr(Self) -> @debug.Repr
 
 // Type aliases

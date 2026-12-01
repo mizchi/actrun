@@ -22,10 +22,11 @@ pub fn store_mode_from_env(env : Map[String, String]) -> StoreMode {
 ///|
 /// Step output: maps to GITHUB_OUTPUT (key=value per line)
 /// HTTP: POST /steps/{step_id}/outputs  body: {"key": "...", "value": "..."}
+#derive(ToJson, FromJson, Debug)
 pub struct StoreOutputEntry {
   key : String
   value : String
-} derive(ToJson, FromJson, Debug)
+}
 
 ///|
 pub extend StoreOutputEntry with ToJson::{to_json}
@@ -39,10 +40,11 @@ pub extend StoreOutputEntry with @debug.Debug::{to_repr}
 ///|
 /// Env update: maps to GITHUB_ENV (key=value or heredoc)
 /// HTTP: POST /runs/{run_id}/env  body: {"key": "...", "value": "..."}
+#derive(ToJson, FromJson, Debug)
 pub struct StoreEnvEntry {
   key : String
   value : String
-} derive(ToJson, FromJson, Debug)
+}
 
 ///|
 pub extend StoreEnvEntry with ToJson::{to_json}
@@ -56,9 +58,10 @@ pub extend StoreEnvEntry with @debug.Debug::{to_repr}
 ///|
 /// Path update: maps to GITHUB_PATH (one path per line)
 /// HTTP: POST /runs/{run_id}/path  body: {"path": "..."}
+#derive(ToJson, FromJson, Debug)
 pub struct StorePathEntry {
   path : String
-} derive(ToJson, FromJson, Debug)
+}
 
 ///|
 pub extend StorePathEntry with ToJson::{to_json}
@@ -72,9 +75,10 @@ pub extend StorePathEntry with @debug.Debug::{to_repr}
 ///|
 /// Step summary: maps to GITHUB_STEP_SUMMARY (markdown text)
 /// HTTP: POST /steps/{step_id}/summary  body: {"content": "..."}
+#derive(ToJson, FromJson, Debug)
 pub struct StoreSummaryEntry {
   content : String
-} derive(ToJson, FromJson, Debug)
+}
 
 ///|
 pub extend StoreSummaryEntry with ToJson::{to_json}
@@ -89,12 +93,13 @@ pub extend StoreSummaryEntry with @debug.Debug::{to_repr}
 /// Collected results for a step execution.
 /// In file mode: parsed from GITHUB_OUTPUT/GITHUB_ENV files.
 /// In HTTP mode: GET /steps/{step_id}/result
+#derive(ToJson, FromJson, Debug)
 pub struct StoreStepResult {
   outputs : Map[String, String]
   env_updates : Map[String, String]
   path_entries : Array[String]
   summary : String
-} derive(ToJson, FromJson, Debug)
+}
 
 ///|
 pub extend StoreStepResult with ToJson::{to_json}

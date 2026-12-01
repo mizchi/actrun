@@ -9,7 +9,7 @@ fn wasi_runner_test_script_url() -> String {
 }
 
 ///|
-async fn wasi_runner_test_run_node(code : String) -> (Int, String, String) {
+async fn wasi_runner_test_run_node(code : String) -> (Int32, String, String) {
   let (status, stdout, stderr) = @process.collect_output(
     "node",
     ["--input-type=module", "-e", code],

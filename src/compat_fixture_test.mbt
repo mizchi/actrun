@@ -372,8 +372,8 @@ fn compat_absolute_path(path : String) -> String {
 fn compat_prepare_workspace_in(
   root_dir : String,
   name : String,
-  clean? : Bool = false,
-  absolute? : Bool = false,
+  clean~ : Bool = false,
+  absolute~ : Bool = false,
 ) -> String raise {
   compat_ensure_dir("_build")
   compat_ensure_dir(root_dir)
@@ -394,7 +394,7 @@ fn compat_prepare_copied_workspace_in(
   root_dir : String,
   name : String,
   source_dir : String,
-  absolute? : Bool = false,
+  absolute~ : Bool = false,
 ) -> String raise {
   let workspace = compat_prepare_workspace_in(
     root_dir,
@@ -412,8 +412,8 @@ fn compat_prepare_workflow_fixture(
   fixture_dir : String,
   workspace_root : String,
   workspace_name : String,
-  copy_fixture? : Bool = false,
-  absolute? : Bool = false,
+  copy_fixture~ : Bool = false,
+  absolute~ : Bool = false,
 ) -> (CompatFixture, @actrun.WorkflowSpec, String) raise {
   let (fixture, workflow) = compat_expect_workflow_fixture(fixture_dir)
   let workspace = if copy_fixture {
@@ -434,9 +434,9 @@ fn compat_prepare_workflow_fixture(
 fn compat_prepare_workflow_fixture_auto(
   fixture_dir : String,
   workspace_root : String,
-  workspace_prefix? : String = "",
-  copy_fixture? : Bool = false,
-  absolute? : Bool = false,
+  workspace_prefix~ : String = "",
+  copy_fixture~ : Bool = false,
+  absolute~ : Bool = false,
 ) -> (CompatFixture, @actrun.WorkflowSpec, String) raise {
   compat_prepare_workflow_fixture(
     fixture_dir,

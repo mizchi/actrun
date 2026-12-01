@@ -74,7 +74,7 @@ fn check_future_step_refs(
   diagnostics : Array[LintDiagnostic],
 ) -> Unit {
   // Build map of step id -> index
-  let step_indices : Map[String, Int] = Map([])
+  let step_indices : Map[String, Int32] = Map([])
   for i, step in job.steps {
     if step.id.length() > 0 {
       step_indices[step.id] = i
@@ -115,8 +115,8 @@ fn check_future_step_refs(
 ///|
 fn check_step_refs_in_expr(
   expr : Expr,
-  current_index : Int,
-  step_indices : Map[String, Int],
+  current_index : Int32,
+  step_indices : Map[String, Int32],
   job_id : String,
   diagnostics : Array[LintDiagnostic],
 ) -> Unit {
@@ -131,7 +131,7 @@ fn check_step_refs_in_expr(
       )
     PropertyAccess(
       PropertyAccess(PropertyAccess(Ident("steps"), step_name), _),
-      _
+      _,
     ) =>
       check_step_name_ref(
         step_name, current_index, step_indices, job_id, diagnostics,
@@ -173,15 +173,15 @@ fn check_step_refs_in_expr(
 ///|
 fn check_step_name_ref(
   step_name : String,
-  current_index : Int,
-  step_indices : Map[String, Int],
+  current_index : Int32,
+  step_indices : Map[String, Int32],
   job_id : String,
   diagnostics : Array[LintDiagnostic],
 ) -> Unit {
   if step_name == "*" {
     return
   }
-  let opt : Int? = step_indices.get(step_name)
+  let opt : Int32? = step_indices.get(step_name)
   match opt {
     Option::Some(def_index) =>
       if def_index >= current_index {
@@ -399,7 +399,7 @@ fn collect_needs_output_refs(expr : Expr, refs : Map[String, Bool]) -> Unit {
     // needs.JOB.outputs.KEY
     PropertyAccess(
       PropertyAccess(PropertyAccess(Ident("needs"), job_id), "outputs"),
-      key
+      key,
     ) => refs["\{job_id}.\{key}"] = true
     PropertyAccess(obj, _) => collect_needs_output_refs(obj, refs)
     IndexAccess(obj, idx) => {

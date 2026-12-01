@@ -24,21 +24,21 @@ priv struct IfConditionContext {
 
 ///|
 fn new_if_condition_context(
-  step_outputs? : Map[String, Map[String, String]] = Map([]),
-  step_outcomes? : Map[String, String] = Map([]),
-  step_conclusions? : Map[String, String] = Map([]),
-  workspace_root? : String = "",
-  env_context? : Map[String, String] = Map([]),
-  job_context? : Map[String, String] = Map([]),
-  vars_context? : Map[String, String] = Map([]),
-  secrets_context? : Map[String, String] = Map([]),
-  github_context? : Map[String, String] = Map([]),
-  runner_context? : Map[String, String] = Map([]),
-  needs_outputs? : Map[String, Map[String, String]] = Map([]),
-  needs_results? : Map[String, String] = Map([]),
-  success_value? : Bool = true,
-  failure_value? : Bool = false,
-  cancelled_value? : Bool = false,
+  step_outputs~ : Map[String, Map[String, String]] = Map([]),
+  step_outcomes~ : Map[String, String] = Map([]),
+  step_conclusions~ : Map[String, String] = Map([]),
+  workspace_root~ : String = "",
+  env_context~ : Map[String, String] = Map([]),
+  job_context~ : Map[String, String] = Map([]),
+  vars_context~ : Map[String, String] = Map([]),
+  secrets_context~ : Map[String, String] = Map([]),
+  github_context~ : Map[String, String] = Map([]),
+  runner_context~ : Map[String, String] = Map([]),
+  needs_outputs~ : Map[String, Map[String, String]] = Map([]),
+  needs_results~ : Map[String, String] = Map([]),
+  success_value~ : Bool = true,
+  failure_value~ : Bool = false,
+  cancelled_value~ : Bool = false,
 ) -> IfConditionContext {
   {
     step_outputs,
@@ -60,12 +60,12 @@ fn new_if_condition_context(
 }
 
 ///|
-fn if_text_slice(text : String, start : Int, end_ : Int) -> String {
+fn if_text_slice(text : String, start : Int32, end_ : Int32) -> String {
   String::unsafe_substring(text, start~, end=end_)
 }
 
 ///|
-fn find_if_substring(text : String, pattern : String, start : Int) -> Int? {
+fn find_if_substring(text : String, pattern : String, start : Int32) -> Int32? {
   if pattern.length() == 0 {
     return Some(start)
   }
@@ -152,7 +152,7 @@ fn strip_if_outer_parens(text : String) -> String {
 }
 
 ///|
-fn find_top_level_if_operator(text : String, op : String) -> Int? {
+fn find_top_level_if_operator(text : String, op : String) -> Int32? {
   guard op.length() > 0 else { return None }
   let mut depth = 0
   let mut in_single = false
@@ -407,7 +407,7 @@ fn split_top_level_if_arguments(text : String) -> Array[String]? {
 fn if_function_arguments(
   expression : String,
   function_name : String,
-  arity : Int,
+  arity : Int32,
 ) -> Array[String]? {
   let trimmed = strip_if_outer_parens(expression)
   let lower = trimmed.to_lower()
@@ -1116,7 +1116,7 @@ fn try_parse_double(s : String) -> Double? {
 fn compare_condition_values(
   left : ConditionValue,
   right : ConditionValue,
-) -> Int {
+) -> Int32 {
   let left_str = if_condition_value_to_string(left)
   let right_str = if_condition_value_to_string(right)
   match (try_parse_int64(left_str), try_parse_int64(right_str)) {

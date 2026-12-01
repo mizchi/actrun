@@ -187,8 +187,8 @@ async fn write_setup_node_shim(
 fn write_setup_node_npmrc(
   path : String,
   registry_url : String,
-  always_auth? : Bool = false,
-  scope? : String = "",
+  always_auth~ : Bool = false,
+  scope~ : String = "",
 ) -> Bool {
   let stripped = if registry_url.has_prefix("https://") {
     "//" + exec_text_slice(registry_url, 8, registry_url.length())

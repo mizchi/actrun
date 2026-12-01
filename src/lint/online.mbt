@@ -1,5 +1,6 @@
 ///|
 /// Action reference to be resolved online
+#derive(Debug)
 pub struct ActionRefToResolve {
   uses : String // e.g. "actions/checkout@v4"
   owner : String
@@ -7,25 +8,26 @@ pub struct ActionRefToResolve {
   ref_str : String // e.g. "v4"
   subpath : String // e.g. "" or "/some/path"
   job_id : String
-  step_index : Int
+  step_index : Int32
   is_sha_pinned : Bool
-} derive(Debug)
+}
 
 ///|
 /// Result of online action resolution
+#derive(Debug)
 pub struct ActionResolution {
   uses : String
   sha : String // resolved SHA, empty if failed
   exists : Bool
   error : String // error message, empty if success
-} derive(Debug)
+}
 
 ///|
 pub fn new_action_resolution(
   uses : String,
-  sha? : String = "",
-  exists? : Bool = false,
-  error? : String = "",
+  sha~ : String = "",
+  exists~ : Bool = false,
+  error~ : String = "",
 ) -> ActionResolution {
   { uses, sha, exists, error, }
 }

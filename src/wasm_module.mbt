@@ -9,10 +9,10 @@
 
 ///|
 pub struct WasmModuleInfo {
-  total_bytes : Int
-  function_count : Int
-  import_count : Int
-  export_count : Int
+  total_bytes : Int32
+  function_count : Int32
+  import_count : Int32
+  export_count : Int32
   valid : Bool
   error : String
 }
@@ -43,8 +43,8 @@ pub fn inspect_wasm_module(bytes : Bytes) -> WasmModuleInfo {
 
 ///|
 pub struct WasmOptimizeResult {
-  original_size : Int
-  optimized_size : Int
+  original_size : Int32
+  optimized_size : Int32
   optimized_bytes : Bytes
   ok : Bool
   error : String
@@ -53,7 +53,7 @@ pub struct WasmOptimizeResult {
 ///|
 pub fn optimize_wasm_module(
   bytes : Bytes,
-  level? : String = "-Os",
+  level~ : String = "-Os",
 ) -> WasmOptimizeResult {
   let config = match @wite.optimize_config_from_opt_level(level) {
     Some(c) => c
@@ -81,8 +81,8 @@ pub fn optimize_wasm_module(
 
 ///|
 pub struct WasmDceReport {
-  removable_functions : Int
-  removable_bytes : Int
+  removable_functions : Int32
+  removable_bytes : Int32
   ok : Bool
   error : String
 }

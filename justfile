@@ -20,7 +20,7 @@ check:
 
 # Run tests
 test:
-    moon test --target {{target}}
+    moon test --target {{target}} $(find src -name moon.pkg -exec dirname {} \;)
 
 # Update snapshot tests
 test-update:

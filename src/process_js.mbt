@@ -4,7 +4,7 @@ extern "js" fn js_spawn_sync_ffi(
   cmd : String,
   args : FixedArray[String],
   cwd : String,
-) -> Int =
+) -> Int32 =
   #| function(cmd, args, cwd) {
   #|   var cp = require('child_process');
   #|   try {
@@ -30,7 +30,7 @@ extern "js" fn js_spawn_sync_stdin_ffi(
   args : FixedArray[String],
   stdin_text : String,
   cwd : String,
-) -> Int =
+) -> Int32 =
   #| function(cmd, args, stdin_text, cwd) {
   #|   var cp = require('child_process');
   #|   try {
@@ -65,8 +65,8 @@ extern "js" fn js_get_proc_stderr() -> String =
 async fn run_command(
   cmd : String,
   args : Array[String],
-  cwd? : String = ".",
-) -> (Int, String, String) {
+  cwd~ : String = ".",
+) -> (Int32, String, String) {
   let code = js_spawn_sync_ffi(cmd, FixedArray::from_array(args[:]), cwd)
   let stdout = js_get_proc_stdout()
   let stderr = js_get_proc_stderr()
@@ -79,8 +79,8 @@ async fn run_command_with_stdin(
   cmd : String,
   args : Array[String],
   stdin_text : String,
-  cwd? : String = ".",
-) -> (Int, String, String) {
+  cwd~ : String = ".",
+) -> (Int32, String, String) {
   let code = js_spawn_sync_stdin_ffi(
     cmd,
     FixedArray::from_array(args[:]),

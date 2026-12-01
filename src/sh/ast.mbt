@@ -68,7 +68,7 @@ pub enum RedirectKind {
 ///|
 pub struct Redirect {
   kind : RedirectKind
-  fd : Int? // file descriptor (default: 0 for input, 1 for output)
+  fd : Int32? // file descriptor (default: 0 for input, 1 for output)
   target : Word // file or fd number
 }
 
@@ -88,7 +88,7 @@ pub fn Redirect::append(target : Word) -> Redirect {
 }
 
 ///|
-pub fn Redirect::with_fd(self : Redirect, fd : Int) -> Redirect {
+pub fn Redirect::with_fd(self : Redirect, fd : Int32) -> Redirect {
   { kind: self.kind, fd: Some(fd), target: self.target, }
 }
 

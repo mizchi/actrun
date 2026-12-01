@@ -35,7 +35,7 @@ fn resolve_string(
 }
 
 ///|
-fn default_step_id(step : StepSpec, index : Int) -> String {
+fn default_step_id(step : StepSpec, index : Int32) -> String {
   if step.id.length() > 0 {
     step.id
   } else {
@@ -82,7 +82,7 @@ fn job_id_set(jobs : Array[JobSpec]) -> Map[String, Bool] {
 }
 
 ///|
-fn workflow_parallelism(job_count : Int) -> Int {
+fn workflow_parallelism(job_count : Int32) -> Int32 {
   if job_count == 0 {
     1
   } else {
@@ -91,7 +91,7 @@ fn workflow_parallelism(job_count : Int) -> Int {
 }
 
 ///|
-fn text_slice(text : String, start : Int, end_ : Int) -> String {
+fn text_slice(text : String, start : Int32, end_ : Int32) -> String {
   String::unsafe_substring(text, start~, end=end_)
 }
 
@@ -366,7 +366,7 @@ fn manifest_backed_action_root(action_ref : ActionRef) -> String? {
 }
 
 ///|
-fn find_substring(text : String, pattern : String, start : Int) -> Int? {
+fn find_substring(text : String, pattern : String, start : Int32) -> Int32? {
   if pattern.length() == 0 {
     return Some(start)
   }
@@ -1128,7 +1128,7 @@ fn substitute_matrix_job(
 }
 
 ///|
-fn matrix_job_id(logical_id : String, index : Int) -> String {
+fn matrix_job_id(logical_id : String, index : Int32) -> String {
   logical_id + "__matrix_" + (index + 1).to_string()
 }
 
@@ -1181,7 +1181,7 @@ fn resolve_job_targets(
 ///|
 fn expand_matrix_jobs(
   jobs : Array[JobSpec],
-  aliases? : Map[String, Array[String]] = Map([]),
+  aliases~ : Map[String, Array[String]] = Map([]),
 ) -> Array[ExpandedJob] {
   let expanded : Array[ExpandedJob] = []
   let job_ids = expanded_job_ids(jobs)
@@ -1833,9 +1833,9 @@ fn append_run_task(
   if_condition : String,
   continue_on_error : String,
   env : Map[String, String],
-  with_values? : Map[String, String] = Map([]),
-  action_scope? : String? = None,
-  timeout_minutes? : Int = 0,
+  with_values~ : Map[String, String] = Map([]),
+  action_scope~ : String? = None,
+  timeout_minutes~ : Int32 = 0,
 ) -> Unit {
   tasks.push(
     @wf.new_task(task_id, job.id, script, needs, env~, cwd=working_directory),
@@ -1876,10 +1876,10 @@ fn append_action_task(
   continue_on_error : String,
   env : Map[String, String],
   action : ResolvedAction,
-  with_values? : Map[String, String] = Map([]),
-  action_scope? : String? = None,
-  requires_action_started? : Bool = false,
-  timeout_minutes? : Int = 0,
+  with_values~ : Map[String, String] = Map([]),
+  action_scope~ : String? = None,
+  requires_action_started~ : Bool = false,
+  timeout_minutes~ : Int32 = 0,
 ) -> Unit {
   tasks.push(
     @wf.new_task(task_id, job.id, "__actrun_" + action.kind + "__", needs, env~),
@@ -2126,7 +2126,7 @@ fn lower_manifest_backed_action(
   task_plans : Array[TaskPlan],
   deferred_post_tasks : Array[DeferredActionTask],
   errors : Array[String],
-  composite_output_mappings? : Map[String, Map[String, String]] = Map([]),
+  composite_output_mappings~ : Map[String, Map[String, String]] = Map([]),
 ) -> String {
   guard find_local_action_manifest(workspace_root, cached_root)
     is Some((_, manifest_text)) else {
@@ -2484,8 +2484,8 @@ fn lower_local_action(
   task_plans : Array[TaskPlan],
   deferred_post_tasks : Array[DeferredActionTask],
   errors : Array[String],
-  action_context_env? : Map[String, String] = Map([]),
-  composite_output_mappings? : Map[String, Map[String, String]] = Map([]),
+  action_context_env~ : Map[String, String] = Map([]),
+  composite_output_mappings~ : Map[String, Map[String, String]] = Map([]),
 ) -> String {
   if workspace_root.length() == 0 {
     errors.push(
