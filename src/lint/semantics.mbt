@@ -138,7 +138,7 @@ fn validate_glob(pattern : String) -> String? {
 fn check_tautology(
   expr : Expr,
   job_id : String,
-  step_index : Int,
+  step_index : Int32,
   diagnostics : Array[LintDiagnostic],
 ) -> Unit {
   // Direct literal true

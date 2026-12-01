@@ -62,7 +62,7 @@ struct RunReadOptions {
   json_output : Bool
   json_fields : Array[String]
   jq_expr : String
-  limit : Int
+  limit : Int32
   status_filter : String
   workflow_filter : String
   branch_filter : String
@@ -104,11 +104,11 @@ struct CacheReadOptions {
   cache_root : String?
   key_filter : String
   workspace_key_filter : String
-  max_age_days : Int
+  max_age_days : Int32
   prune_all : Bool
   json_output : Bool
   json_fields : Array[String]
-  limit : Int
+  limit : Int32
 }
 
 ///|
@@ -143,7 +143,7 @@ struct RunRecord {
   event : String
   state : String
   ok : Bool
-  exit_code : Int
+  exit_code : Int32
   repository : String
   ref_name : String
   before_sha : String
@@ -168,7 +168,7 @@ struct RunTaskFiles {
 ///|
 struct RunJobStepRecord {
   name : String
-  number : Int
+  number : Int32
   status : String
   conclusion : String
   duration_ms : UInt64
@@ -194,7 +194,7 @@ struct RunArtifactRecord {
 ///|
 struct RunCacheRecord {
   key : String
-  sequence : Int?
+  sequence : Int32?
   files : Array[String]
 }
 
@@ -202,7 +202,7 @@ struct RunCacheRecord {
 struct CacheListRecord {
   workspace_key : String
   key : String
-  sequence : Int?
+  sequence : Int32?
   files : Array[String]
   store_path : String
 }
@@ -1319,7 +1319,9 @@ fn flow_cache_record_after_run(
 }
 
 ///|
-fn flow_cache_hit_summary(result : @wf.FlowTaskCachePlanResult) -> (Int, Int) {
+fn flow_cache_hit_summary(
+  result : @wf.FlowTaskCachePlanResult,
+) -> (Int32, Int32) {
   let mut hits = 0
   for decision in result.decisions {
     if decision.hit {
@@ -1433,7 +1435,7 @@ fn ms_to_iso8601(ms : UInt64) -> String {
 }
 
 ///|
-fn run_number_from_id(run_id : String) -> Int {
+fn run_number_from_id(run_id : String) -> Int32 {
   if run_id.has_prefix("run-") {
     let num_str = run_id[4:].to_owned()
     let parsed = main_parse_int64(num_str) catch { _ => return 0 }
@@ -1444,7 +1446,7 @@ fn run_number_from_id(run_id : String) -> Int {
 }
 
 ///|
-fn json_optional_int(value : Int?) -> String {
+fn json_optional_int(value : Int32?) -> String {
   match value {
     Some(number) => number.to_string()
     None => "null"
@@ -1457,7 +1459,7 @@ fn json_uint64(value : UInt64) -> String {
 }
 
 ///|
-fn json_int(value : Int) -> String {
+fn json_int(value : Int32) -> String {
   value.to_string()
 }
 
@@ -1543,8 +1545,8 @@ fn run_store_is_dir(path : String) -> Bool {
 ///|
 fn collect_relative_files(
   root : String,
-  current? : String = "",
-  ignored? : Map[String, Bool] = Map([]),
+  current~ : String = "",
+  ignored~ : Map[String, Bool] = Map([]),
 ) -> Array[String] {
   let files : Array[String] = []
   let dir = if current.length() > 0 { join_path(root, current) } else { root }
@@ -1756,8 +1758,8 @@ fn persist_embedded_test_report_artifacts(
 ///|
 fn collect_run_artifacts(
   workspace_root : String,
-  plan? : @ar.ExecutionPlan? = None,
-  report? : @ar.WorkflowRunReport? = None,
+  plan~ : @ar.ExecutionPlan? = None,
+  report~ : @ar.WorkflowRunReport? = None,
 ) -> Array[RunArtifactRecord] {
   let store_root = artifact_store_root_for_run(workspace_root)
   if !@xfs.path_exists(store_root) {
@@ -1826,7 +1828,7 @@ fn read_text_file(path : String) -> String? {
 }
 
 ///|
-fn read_cache_sequence(path : String) -> Int? {
+fn read_cache_sequence(path : String) -> Int32? {
   match read_text_file(path) {
     Some(content) => {
       let trimmed = content.trim(chars=" \t\r\n").to_owned()
@@ -2118,12 +2120,12 @@ fn run_task_json(task : @ar.TaskRunReport, files : RunTaskFiles?) -> String {
 ///|
 fn run_record_json(
   record : RunRecord,
-  report? : @ar.WorkflowRunReport? = None,
-  jobs? : Array[RunJobRecord] = [],
-  artifacts? : Array[RunArtifactRecord] = [],
-  caches? : Array[RunCacheRecord] = [],
-  task_files? : Map[String, RunTaskFiles] = Map([]),
-  flow_cache? : FlowCacheRecord? = None,
+  report~ : @ar.WorkflowRunReport? = None,
+  jobs~ : Array[RunJobRecord] = [],
+  artifacts~ : Array[RunArtifactRecord] = [],
+  caches~ : Array[RunCacheRecord] = [],
+  task_files~ : Map[String, RunTaskFiles] = Map([]),
+  flow_cache~ : FlowCacheRecord? = None,
 ) -> String {
   let flow_cache_json = match flow_cache {
     Some(record) => ",\n  \"flow_cache\": " + flow_cache_record_json(record)
@@ -2343,9 +2345,9 @@ fn persist_run_layout_files(
 fn persist_run_record(
   run_root : String,
   record : RunRecord,
-  report? : @ar.WorkflowRunReport? = None,
-  plan? : @ar.ExecutionPlan? = None,
-  flow_cache? : FlowCacheRecord? = None,
+  report~ : @ar.WorkflowRunReport? = None,
+  plan~ : @ar.ExecutionPlan? = None,
+  flow_cache~ : FlowCacheRecord? = None,
 ) -> String? {
   try {
     let (run_id, run_dir) = next_run_slot(run_root)
@@ -3110,7 +3112,7 @@ async fn apply_container_runtime(options : CliOptions) -> Unit {
 }
 
 ///|
-async fn handle_serve_command(args : Array[String]) -> Int {
+async fn handle_serve_command(args : Array[String]) -> Int32 {
   // Parse --repo flag
   let mut repo = ""
   let mut interval = 30
@@ -3244,7 +3246,7 @@ async fn handle_serve_command(args : Array[String]) -> Int {
 }
 
 ///|
-async fn handle_clean_command(args : Array[String]) -> Int {
+async fn handle_clean_command(args : Array[String]) -> Int32 {
   let actrun_root = "_build/actrun"
   let target = if args.length() > 2 { args[2] } else { "all" }
   let targets : Map[String, String] = {
@@ -3305,7 +3307,7 @@ async fn handle_clean_command(args : Array[String]) -> Int {
 }
 
 ///|
-async fn handle_init_command() -> Int {
+async fn handle_init_command() -> Int32 {
   if @xfs.path_exists("actrun.toml") {
     println("actrun.toml already exists")
     return 1
@@ -3434,7 +3436,7 @@ fn collect_list_workflows(
 }
 
 ///|
-fn handle_list_command(args : Array[String]) -> Int {
+fn handle_list_command(args : Array[String]) -> Int32 {
   let config = load_actrun_config(".")
   // Collect patterns: CLI args or config includes or default
   let patterns : Array[String] = []
@@ -3501,7 +3503,7 @@ fn extract_cron_schedules(text : String) -> Array[String] {
 }
 
 ///|
-async fn handle_cron_command(args : Array[String]) -> Int {
+async fn handle_cron_command(args : Array[String]) -> Int32 {
   let config = load_actrun_config(".")
   let mut action = "show"
   if args.length() > 2 {
@@ -3733,9 +3735,9 @@ fn parse_dotenv(content : String) -> DotenvParseResult {
 fn parse_dotenv_double_quoted(
   first_raw : String,
   lines : Array[String],
-  start_line : Int,
+  start_line : Int32,
   env : Map[String, String],
-) -> (String, Int) {
+) -> (String, Int32) {
   // Remove leading "
   let mut buf = String::unsafe_substring(
     first_raw,
@@ -3770,8 +3772,8 @@ fn parse_dotenv_double_quoted(
 fn parse_dotenv_single_quoted(
   first_raw : String,
   lines : Array[String],
-  start_line : Int,
-) -> (String, Int) {
+  start_line : Int32,
+) -> (String, Int32) {
   let mut buf = String::unsafe_substring(
     first_raw,
     start=1,
@@ -3917,7 +3919,7 @@ fn dotenv_expand_vars(text : String, env : Map[String, String]) -> String {
 }
 
 ///|
-fn dotenv_find_unescaped_quote(text : String) -> Int? {
+fn dotenv_find_unescaped_quote(text : String) -> Int32? {
   let quote_code = '"'.to_int()
   let backslash_code = '\\'.to_int()
   let mut i = 0
@@ -3934,7 +3936,7 @@ fn dotenv_find_unescaped_quote(text : String) -> Int? {
 }
 
 ///|
-fn dotenv_find_char(text : String, ch : Char, start : Int) -> Int? {
+fn dotenv_find_char(text : String, ch : Char, start : Int32) -> Int32? {
   let ch_code = ch.to_int()
   let mut i = start
   while i < text.length() {
@@ -4822,7 +4824,7 @@ fn print_errors(errors : Array[String]) -> Unit {
 }
 
 ///|
-fn handle_export_command(cli_args : Array[String]) -> Int {
+fn handle_export_command(cli_args : Array[String]) -> Int32 {
   if cli_args.length() < 3 {
     println("Usage: actrun export <workflow.yml> [--job <id>]")
     return 1
@@ -4970,7 +4972,7 @@ fn path_basename(path : String) -> String {
 }
 
 ///|
-fn handle_viz_command(cli_args : Array[String]) -> Int {
+fn handle_viz_command(cli_args : Array[String]) -> Int32 {
   if cli_args.length() < 3 {
     println(
       "Usage: actrun viz <workflow.yml> [--svg [--theme <name>] | --mermaid | --detail]",
@@ -5026,7 +5028,7 @@ fn handle_viz_command(cli_args : Array[String]) -> Int {
 }
 
 ///|
-async fn handle_lint_command(cli_args : Array[String]) -> Int {
+async fn handle_lint_command(cli_args : Array[String]) -> Int32 {
   let config = load_actrun_config(".")
   let paths : Array[String] = []
   // Apply preset from config first, then CLI flags override
@@ -5405,7 +5407,7 @@ fn doctor_print_not_found(check : DoctorCheck) -> Unit {
 ///|
 fn doctor_print_version_probe_failed(
   check : DoctorCheck,
-  exit_code : Int,
+  exit_code : Int32,
 ) -> Unit {
   let probe = "version probe failed (exit " + exit_code.to_string() + ")"
   if check.required {
@@ -5416,7 +5418,7 @@ fn doctor_print_version_probe_failed(
 }
 
 ///|
-async fn handle_doctor_command() -> Int {
+async fn handle_doctor_command() -> Int32 {
   let checks : Array[DoctorCheck] = [
     { name: "git", bin: "git", env_override: "ACTRUN_GIT_BIN", required: true, },
     {
@@ -5643,7 +5645,7 @@ async fn handle_doctor_command() -> Int {
 }
 
 ///|
-async fn run_in_docker_container(options : CliOptions) -> Int {
+async fn run_in_docker_container(options : CliOptions) -> Int32 {
   let docker_bin = @env.get_env_var("ACTRUN_CONTAINER_RUNTIME").unwrap_or(
     @env.get_env_var("ACTRUN_DOCKER_BIN").unwrap_or("docker"),
   )
@@ -5732,7 +5734,7 @@ fn is_trusted_action_owner(uses : String) -> Bool {
 ///|
 fn collect_third_party_actions(
   workflow : @ar.WorkflowSpec,
-  workspace_root? : String = ".",
+  workspace_root~ : String = ".",
 ) -> Array[String] {
   let seen : Map[String, Bool] = Map([])
   let result : Array[String] = []
@@ -5943,7 +5945,7 @@ fn print_dry_run_plan(
 fn render_dry_run_plan_json(
   workflow : @ar.WorkflowSpec,
   lowered : @ar.LoweringResult,
-  flow_cache? : FlowCacheRecord? = None,
+  flow_cache~ : FlowCacheRecord? = None,
 ) -> String {
   let job_steps : Map[String, Array[String]] = Map([])
   let job_order : Array[String] = []
@@ -6014,7 +6016,7 @@ fn render_dry_run_plan_json(
 fn print_dry_run_plan_json(
   workflow : @ar.WorkflowSpec,
   lowered : @ar.LoweringResult,
-  flow_cache? : FlowCacheRecord? = None,
+  flow_cache~ : FlowCacheRecord? = None,
 ) -> Unit {
   println(render_dry_run_plan_json(workflow, lowered, flow_cache~))
 }
@@ -6026,7 +6028,7 @@ async fn dump_context_json(
   workspace_root : String,
   push_event : @ar.PushEvent,
   dispatch_inputs : Map[String, String],
-  event_name? : String = "push",
+  event_name~ : String = "push",
 ) -> String {
   @ar.dump_workflow_context_json(
     workflow_name,
@@ -6174,10 +6176,10 @@ fn run_json_matches_filters(
 fn filtered_run_json_texts(
   run_root : String,
   status_filter : String,
-  limit : Int,
-  workflow_filter? : String = "",
-  branch_filter? : String = "",
-  event_filter? : String = "",
+  limit : Int32,
+  workflow_filter~ : String = "",
+  branch_filter~ : String = "",
+  event_filter~ : String = "",
 ) -> Array[String] {
   let all = run_json_texts_in_order(run_root)
   let result : Array[String] = []
@@ -6198,12 +6200,12 @@ fn filtered_run_json_texts(
 ///|
 fn collect_run_list_json(
   run_root : String,
-  status_filter? : String = "",
-  limit? : Int = 0,
-  json_fields? : Array[String] = [],
-  workflow_filter? : String = "",
-  branch_filter? : String = "",
-  event_filter? : String = "",
+  status_filter~ : String = "",
+  limit~ : Int32 = 0,
+  json_fields~ : Array[String] = [],
+  workflow_filter~ : String = "",
+  branch_filter~ : String = "",
+  event_filter~ : String = "",
 ) -> String? {
   let items = filtered_run_json_texts(
     run_root,
@@ -6247,11 +6249,11 @@ fn format_elapsed(started_ms : String, finished_ms : String) -> String {
 ///|
 fn format_run_list_text(
   run_root : String,
-  status_filter? : String = "",
-  limit? : Int = 0,
-  workflow_filter? : String = "",
-  branch_filter? : String = "",
-  event_filter? : String = "",
+  status_filter~ : String = "",
+  limit~ : Int32 = 0,
+  workflow_filter~ : String = "",
+  branch_filter~ : String = "",
+  event_filter~ : String = "",
 ) -> String? {
   let run_json_texts = filtered_run_json_texts(
     run_root,
@@ -6613,8 +6615,8 @@ fn conclusion_mark(conclusion : String) -> String {
 ///|
 fn format_run_view_text(
   run_json_text : String,
-  verbose? : Bool = false,
-  job_id? : String = "",
+  verbose~ : Bool = false,
+  job_id~ : String = "",
 ) -> String? {
   let payload = @json.parse(run_json_text) catch { _ => return None }
   guard payload is Object(_) else { return None }
@@ -6708,9 +6710,9 @@ fn task_matches_job(task_id : String, job_filter : String) -> Bool {
 fn format_run_logs_text(
   run_dir : String,
   run_json_text : String,
-  task_id? : String? = None,
-  log_failed? : Bool = false,
-  job_filter? : String = "",
+  task_id~ : String? = None,
+  log_failed~ : Bool = false,
+  job_filter~ : String = "",
 ) -> String? {
   let payload = @json.parse(run_json_text) catch { _ => return None }
   guard payload is Object(_) else { return None }
@@ -6778,9 +6780,9 @@ fn read_optional_text(path : String) -> String? {
 fn run_task_logs_json(
   run_dir : String,
   run_json_text : String,
-  task_id? : String? = None,
-  log_failed? : Bool = false,
-  job_filter? : String = "",
+  task_id~ : String? = None,
+  log_failed~ : Bool = false,
+  job_filter~ : String = "",
 ) -> String? {
   let payload = @json.parse(run_json_text) catch { _ => return None }
   guard payload is Object(_) else { return None }
@@ -6878,7 +6880,7 @@ fn run_download_json(
 }
 
 ///|
-fn handle_workflow_read_command(options : WorkflowReadOptions) -> Int {
+fn handle_workflow_read_command(options : WorkflowReadOptions) -> Int32 {
   if options.action != "list" {
     print_errors(["unknown workflow subcommand: " + options.action])
     return 1
@@ -6901,7 +6903,7 @@ fn handle_workflow_read_command(options : WorkflowReadOptions) -> Int {
 }
 
 ///|
-fn handle_artifact_read_command(options : ArtifactReadOptions) -> Int {
+fn handle_artifact_read_command(options : ArtifactReadOptions) -> Int32 {
   let run_root = options.run_root.unwrap_or(default_run_root())
   let run_dir = join_path(run_root, options.run_id)
   let artifacts_json_path = join_path(run_dir, "artifacts.json")
@@ -7001,7 +7003,7 @@ fn handle_artifact_read_command(options : ArtifactReadOptions) -> Int {
 }
 
 ///|
-fn handle_cache_read_command(options : CacheReadOptions) -> Int {
+fn handle_cache_read_command(options : CacheReadOptions) -> Int32 {
   if options.action != "list" && options.action != "prune" {
     print_errors(["unknown cache subcommand: " + options.action])
     return 1
@@ -7056,7 +7058,7 @@ fn handle_run_download_command(
   options : RunReadOptions,
   run_json_text : String,
   artifacts_json_text : String,
-) -> Int {
+) -> Int32 {
   let payload = @json.parse(run_json_text) catch {
     _ => {
       print_errors(["failed to parse run metadata"])
@@ -7206,7 +7208,7 @@ fn apply_json_pipeline(
 }
 
 ///|
-fn run_view_exit_code(run_json_text : String) -> Int {
+fn run_view_exit_code(run_json_text : String) -> Int32 {
   let payload = @json.parse(run_json_text) catch { _ => return 1 }
   guard payload is Object(_) else { return 1 }
   let conclusion = run_json_string(payload, "conclusion")
@@ -7228,7 +7230,7 @@ fn run_state_is_terminal(state : String) -> Bool {
 }
 
 ///|
-fn run_state_exit_code(state : String) -> Int {
+fn run_state_exit_code(state : String) -> Int32 {
   if state == "completed" || state == "success" || state == "skipped" {
     0
   } else {
@@ -7237,7 +7239,7 @@ fn run_state_exit_code(state : String) -> Int {
 }
 
 ///|
-async fn handle_run_watch_command(options : RunReadOptions) -> Int {
+async fn handle_run_watch_command(options : RunReadOptions) -> Int32 {
   let run_root = options.run_root.unwrap_or(default_run_root())
   let run_dir = join_path(run_root, options.run_id)
   let run_json_path = join_path(run_dir, "run.json")
@@ -7301,7 +7303,7 @@ async fn handle_run_watch_command(options : RunReadOptions) -> Int {
 }
 
 ///|
-fn handle_run_read_command(options : RunReadOptions) -> Int {
+fn handle_run_read_command(options : RunReadOptions) -> Int32 {
   let run_root = options.run_root.unwrap_or(default_run_root())
   if options.action == "delete" {
     let run_dir = join_path(run_root, options.run_id)
@@ -7518,7 +7520,7 @@ fn should_check_trigger(options : CliOptions) -> Bool {
 fn print_report(
   workflow : @ar.WorkflowSpec,
   report : @ar.WorkflowRunReport,
-  run_id? : String = "",
+  run_id~ : String = "",
 ) -> Unit {
   if run_id.length() > 0 {
     println("run_id=\{run_id}")
@@ -7543,7 +7545,7 @@ fn print_skipped_report(workflow_name : String, run_id : String) -> Unit {
 }
 
 ///|
-async fn handle_workflow_run_command(raw_options : CliOptions) -> Int {
+async fn handle_workflow_run_command(raw_options : CliOptions) -> Int32 {
   let config = load_actrun_config(".")
   let options = merge_config_into_options(raw_options, config)
   apply_container_runtime(options)
@@ -8259,84 +8261,84 @@ async fn main {
   if cli_args.length() > 1 && cli_args[1] == "export" {
     let exit_code = handle_export_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "viz" {
     let exit_code = handle_viz_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "lint" {
     let exit_code = handle_lint_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "doctor" {
     let exit_code = handle_doctor_command()
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "init" {
     let exit_code = handle_init_command()
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "clean" {
     let exit_code = handle_clean_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "list" {
     let exit_code = handle_list_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "serve" {
     let exit_code = handle_serve_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "cron" {
     let exit_code = handle_cron_command(cli_args)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
   if cli_args.length() > 1 && cli_args[1] == "workflow" {
     if cli_args.length() < 3 {
       print_errors(["workflow subcommand requires an action"])
-      @xsys.exit(1)
+      @env.exit(1)
     }
     if cli_args[2] == "list" {
       let parsed_workflow_args = parse_workflow_read_args(cli_args)
       if parsed_workflow_args.errors.length() > 0 {
         print_errors(parsed_workflow_args.errors)
-        @xsys.exit(1)
+        @env.exit(1)
       }
       guard parsed_workflow_args.options is Some(workflow_options) else {
         print_errors([usage_text()])
-        @xsys.exit(1)
+        @env.exit(1)
       }
       let exit_code = handle_workflow_read_command(workflow_options)
       if exit_code != 0 {
-        @xsys.exit(exit_code)
+        @env.exit(exit_code)
       }
       return
     }
@@ -8344,41 +8346,41 @@ async fn main {
       let parsed_workflow_run_args = parse_workflow_run_args(cli_args)
       if parsed_workflow_run_args.errors.length() > 0 {
         print_errors(parsed_workflow_run_args.errors)
-        @xsys.exit(1)
+        @env.exit(1)
       }
       guard parsed_workflow_run_args.options is Some(workflow_run_options) else {
         print_errors([usage_text()])
-        @xsys.exit(1)
+        @env.exit(1)
       }
       let exit_code = handle_workflow_run_command(workflow_run_options)
       if exit_code != 0 {
-        @xsys.exit(exit_code)
+        @env.exit(exit_code)
       }
       return
     }
     print_errors(["unknown workflow subcommand: " + cli_args[2]])
-    @xsys.exit(1)
+    @env.exit(1)
   }
   if cli_args.length() > 1 && cli_args[1] == "run" {
     let parsed_run_args = parse_run_read_args(cli_args)
     if parsed_run_args.errors.length() > 0 {
       print_errors(parsed_run_args.errors)
-      @xsys.exit(1)
+      @env.exit(1)
     }
     guard parsed_run_args.options is Some(run_options) else {
       print_errors([usage_text()])
-      @xsys.exit(1)
+      @env.exit(1)
     }
     if run_options.action == "watch" {
       let exit_code = handle_run_watch_command(run_options)
       if exit_code != 0 {
-        @xsys.exit(exit_code)
+        @env.exit(exit_code)
       }
       return
     }
     let exit_code = handle_run_read_command(run_options)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
@@ -8386,15 +8388,15 @@ async fn main {
     let parsed_artifact_args = parse_artifact_read_args(cli_args)
     if parsed_artifact_args.errors.length() > 0 {
       print_errors(parsed_artifact_args.errors)
-      @xsys.exit(1)
+      @env.exit(1)
     }
     guard parsed_artifact_args.options is Some(artifact_options) else {
       print_errors([usage_text()])
-      @xsys.exit(1)
+      @env.exit(1)
     }
     let exit_code = handle_artifact_read_command(artifact_options)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
@@ -8402,15 +8404,15 @@ async fn main {
     let parsed_cache_args = parse_cache_read_args(cli_args)
     if parsed_cache_args.errors.length() > 0 {
       print_errors(parsed_cache_args.errors)
-      @xsys.exit(1)
+      @env.exit(1)
     }
     guard parsed_cache_args.options is Some(cache_options) else {
       print_errors([usage_text()])
-      @xsys.exit(1)
+      @env.exit(1)
     }
     let exit_code = handle_cache_read_command(cache_options)
     if exit_code != 0 {
-      @xsys.exit(exit_code)
+      @env.exit(exit_code)
     }
     return
   }
@@ -8419,14 +8421,14 @@ async fn main {
   let parsed_args = parse_cli_args(cli_args)
   if parsed_args.errors.length() > 0 {
     print_errors(parsed_args.errors)
-    @xsys.exit(1)
+    @env.exit(1)
   }
   guard parsed_args.options is Some(options) else {
     print_errors([usage_text()])
-    @xsys.exit(1)
+    @env.exit(1)
   }
   let exit_code = handle_workflow_run_command(options)
   if exit_code != 0 {
-    @xsys.exit(exit_code)
+    @env.exit(exit_code)
   }
 }

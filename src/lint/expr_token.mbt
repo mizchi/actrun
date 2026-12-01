@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Debug)
 priv enum TokenKind {
   StringLit(String)
   NumberLit(String)
@@ -22,7 +23,7 @@ priv enum TokenKind {
   Star
   Ident(String)
   Eof
-} derive(Eq, Debug)
+}
 
 ///|
 impl Show for TokenKind with fn output(self, logger) {
@@ -33,14 +34,14 @@ impl Show for TokenKind with fn output(self, logger) {
 priv struct Token {
   kind : TokenKind
   // offset and length are stored for future diagnostic use
-  offset : Int
-  length : Int
+  offset : Int32
+  length : Int32
 }
 
 ///|
 priv struct Tokenizer {
   source : String
-  mut pos : Int
+  mut pos : Int32
   tokens : Array[Token]
   errors : Array[String]
 }
@@ -61,7 +62,7 @@ fn Tokenizer::ch(self : Tokenizer) -> UInt16 {
 }
 
 ///|
-fn Tokenizer::ch_at(self : Tokenizer, idx : Int) -> UInt16 {
+fn Tokenizer::ch_at(self : Tokenizer, idx : Int32) -> UInt16 {
   self.source.unsafe_get(idx)
 }
 
@@ -75,7 +76,7 @@ fn Tokenizer::next_ch(self : Tokenizer) -> UInt16 {
 }
 
 ///|
-fn Tokenizer::emit(self : Tokenizer, kind : TokenKind, start : Int) -> Unit {
+fn Tokenizer::emit(self : Tokenizer, kind : TokenKind, start : Int32) -> Unit {
   self.tokens.push({ kind, offset: start, length: self.pos - start, })
 }
 

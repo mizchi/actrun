@@ -2,6 +2,7 @@
   description = "actrun – Run GitHub Actions locally";
 
   inputs = {
+    self.submodules = true;
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     moonbit-overlay.url = "github:moonbit-community/moonbit-overlay";
@@ -13,6 +14,14 @@
 
   outputs =
     inputs:
+    let
+      toolchainFor = pkgs: inputs.moonbit-overlay.packages.${pkgs.stdenv.hostPlatform.system}.latest;
+      buildActrun = pkgs: import ./package.nix {
+        inherit pkgs;
+        toolchain = toolchainFor pkgs;
+        moonRegistryIndex = inputs.moon-registry;
+      };
+    in
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "x86_64-linux"
@@ -22,32 +31,16 @@
       ];
 
       flake = {
-        overlays.default = _final: prev: {
-          actrun = prev.callPackage ./package.nix {
-            moonRegistryIndex = inputs.moon-registry;
-          };
+        overlays.default = final: _prev: {
+          actrun = buildActrun final;
         };
       };
 
       perSystem =
         { system, ... }:
         let
-          pkgs = import inputs.nixpkgs {
-            inherit system;
-            overlays = [ inputs.moonbit-overlay.overlays.default ];
-            config.allowBroken = true;
-          };
-
-          actrun = pkgs.callPackage ./package.nix {
-            moonRegistryIndex = inputs.moon-registry;
-          };
-
-          moonHome = pkgs.moonPlatform.bundleWithRegistry {
-            cachedRegistry = pkgs.moonPlatform.buildCachedRegistry {
-              moonModJson = ./nix/moon.mod.json;
-              registryIndexSrc = inputs.moon-registry;
-            };
-          };
+          pkgs = inputs.nixpkgs.legacyPackages.${system};
+          actrun = buildActrun pkgs;
         in
         {
           packages = {
@@ -68,13 +61,12 @@
 
           devShells.default = pkgs.mkShellNoCC {
             packages = [
-              moonHome
+              (toolchainFor pkgs)
               pkgs.git
               pkgs.just
               pkgs.pnpm
               pkgs.nodejs
             ];
-            env.MOON_HOME = "${moonHome}";
           };
         };
     };

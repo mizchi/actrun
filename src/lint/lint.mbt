@@ -1,9 +1,10 @@
 ///|
+#derive(Debug)
 pub struct LintOptions {
   strict : Bool // enables missing-timeout
   online : Bool // enables mutable-action-ref + existence check
   yaml_text : String // raw YAML for text-level checks
-} derive(Debug)
+}
 
 ///|
 pub fn default_lint_options() -> LintOptions {
@@ -12,9 +13,9 @@ pub fn default_lint_options() -> LintOptions {
 
 ///|
 pub fn new_lint_options(
-  strict? : Bool = false,
-  online? : Bool = false,
-  yaml_text? : String = "",
+  strict~ : Bool = false,
+  online~ : Bool = false,
+  yaml_text~ : String = "",
 ) -> LintOptions {
   { strict, online, yaml_text, }
 }
@@ -33,8 +34,8 @@ pub fn apply_preset(preset : String) -> (Bool, Bool) {
 /// Lint a parsed workflow spec, returning all diagnostics
 pub fn lint_workflow(
   workflow : @ar.WorkflowSpec,
-  yaml_text? : String = "",
-  options? : LintOptions = { strict: false, online: false, yaml_text: "", },
+  yaml_text~ : String = "",
+  options~ : LintOptions = { strict: false, online: false, yaml_text: "", },
 ) -> Array[LintDiagnostic] {
   let effective_yaml = if yaml_text.length() > 0 {
     yaml_text

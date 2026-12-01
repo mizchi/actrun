@@ -17,7 +17,7 @@ fn setup_bit_repo(
   content : String,
   message : String,
   timestamp : Int64,
-  allow_empty? : Bool = false,
+  allow_empty~ : Bool = false,
 ) -> @bit.ObjectId raise @bit.GitError {
   @bitlib.init_repo(fs, root) catch {
     _ => ()

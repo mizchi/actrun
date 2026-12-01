@@ -263,7 +263,7 @@ fn merge_runner_env(
 }
 
 ///|
-fn exec_text_slice(text : String, start : Int, end_ : Int) -> String {
+fn exec_text_slice(text : String, start : Int32, end_ : Int32) -> String {
   String::unsafe_substring(text, start~, end=end_)
 }
 
@@ -379,7 +379,7 @@ fn apply_composite_output_mappings(
 }
 
 ///|
-fn find_colon(text : String) -> Int? {
+fn find_colon(text : String) -> Int32? {
   shell_find_char(text, ':')
 }
 
@@ -646,7 +646,11 @@ fn prepare_runner_temp_dir(job_id : String, workspace_root : String) -> String {
 }
 
 ///|
-fn find_exec_substring(text : String, pattern : String, start : Int) -> Int? {
+fn find_exec_substring(
+  text : String,
+  pattern : String,
+  start : Int32,
+) -> Int32? {
   if pattern.length() == 0 {
     return Some(start)
   }
@@ -1154,7 +1158,7 @@ fn push_event_ref(push_event : PushEvent?) -> String {
 ///|
 fn push_event_name(
   push_event : PushEvent?,
-  event_name? : String = "push",
+  event_name~ : String = "push",
 ) -> String {
   if event_name.length() > 0 {
     return event_name
@@ -1190,7 +1194,7 @@ fn github_context(
   plan : TaskPlan,
   workspace_root : String,
   push_event : PushEvent?,
-  event_name? : String = "push",
+  event_name~ : String = "push",
 ) -> Map[String, String] {
   {
     "action": github_action_value(plan),
@@ -1395,8 +1399,8 @@ fn plan_job_service_network_name(
 fn resolve_expression_value(
   expression : String,
   text : String,
-  open_idx : Int,
-  close_idx : Int,
+  open_idx : Int32,
+  close_idx : Int32,
   state : JobRuntimeState,
   workspace_root : String,
   env_context : Map[String, String],
@@ -1501,7 +1505,7 @@ fn substitute_runtime_text(
   runner_context : Map[String, String],
   needs_outputs : Map[String, Map[String, String]],
   needs_results : Map[String, String],
-  dispatch_inputs? : Map[String, String] = Map([]),
+  dispatch_inputs~ : Map[String, String] = Map([]),
 ) -> String {
   let vars_context = runner_vars_context()
   let secrets_context = runner_secrets_context()
@@ -1549,7 +1553,7 @@ fn substitute_runtime_optional(
   runner_context : Map[String, String],
   needs_outputs : Map[String, Map[String, String]],
   needs_results : Map[String, String],
-  dispatch_inputs? : Map[String, String] = Map([]),
+  dispatch_inputs~ : Map[String, String] = Map([]),
 ) -> String? {
   match value {
     Some(text) =>
@@ -1911,7 +1915,7 @@ async fn container_inspect_health_status(
   docker_bin : String,
   container_name : String,
   workspace_abs : String,
-) -> (Int, String) {
+) -> (Int32, String) {
   // Try docker --format first (docker/podman)
   let (code, stdout, stderr) = run_command(
     docker_bin,
@@ -2285,8 +2289,8 @@ fn evaluate_job_outputs(
   output_defs : Map[String, String],
   state : JobRuntimeState,
   workspace_root : String,
-  needs_outputs? : Map[String, Map[String, String]] = Map([]),
-  needs_results? : Map[String, String] = Map([]),
+  needs_outputs~ : Map[String, Map[String, String]] = Map([]),
+  needs_results~ : Map[String, String] = Map([]),
 ) -> Map[String, String] {
   let values : Map[String, String] = Map([])
   let empty_github : Map[String, String] = Map([])
@@ -3896,8 +3900,8 @@ pub async fn dump_workflow_context_json(
   plan : ExecutionPlan,
   workspace_root : String,
   push_event : PushEvent,
-  dispatch_inputs? : Map[String, String] = Map([]),
-  event_name? : String = "push",
+  dispatch_inputs~ : Map[String, String] = Map([]),
+  event_name~ : String = "push",
 ) -> String {
   let vars_ctx = runner_vars_context()
   let secrets_ctx = runner_secrets_context()
@@ -3998,9 +4002,9 @@ async fn execute_task_plan_native(
   job_containers : Map[String, JobContainerSpec],
   job_services : Map[String, Map[String, JobContainerSpec]],
   dispatch_inputs~ : Map[String, String],
-  nix_config? : NixMode = NixNone,
-  sandbox_config? : SandboxMode = SandboxNone,
-  allow_destructive_checkout_clean? : Bool = false,
+  nix_config~ : NixMode = NixNone,
+  sandbox_config~ : SandboxMode = SandboxNone,
+  allow_destructive_checkout_clean~ : Bool = false,
 ) -> TaskExecutionResult {
   if plan.kind == "barrier" {
     return {
@@ -4151,15 +4155,15 @@ async fn execute_task_plan_native(
 ///|
 pub async fn execute_lowered_native(
   lowered : LoweringResult,
-  workspace_root? : String = ".",
-  push_event? : PushEvent? = None,
-  event_name? : String = "push",
-  dispatch_inputs? : Map[String, String] = Map([]),
-  nix_mode? : String = "",
-  nix_packages? : Array[String] = [],
-  sandbox_mode? : String = "",
-  sandbox_writable? : Array[String] = [],
-  allow_destructive_checkout_clean? : Bool = false,
+  workspace_root~ : String = ".",
+  push_event~ : PushEvent? = None,
+  event_name~ : String = "push",
+  dispatch_inputs~ : Map[String, String] = Map([]),
+  nix_mode~ : String = "",
+  nix_packages~ : Array[String] = [],
+  sandbox_mode~ : String = "",
+  sandbox_writable~ : Array[String] = [],
+  allow_destructive_checkout_clean~ : Bool = false,
 ) -> WorkflowRunReport {
   let issues = lowered_issues(lowered)
   if issues.length() > 0 {
@@ -4188,7 +4192,7 @@ pub async fn execute_lowered_native(
     }
   }
 
-  let remaining_deps : Map[String, Int] = Map([])
+  let remaining_deps : Map[String, Int32] = Map([])
   let dependents : Map[String, Array[String]] = Map([])
   for task in selected_tasks {
     remaining_deps[task.id] = 0
@@ -4229,7 +4233,7 @@ pub async fn execute_lowered_native(
   let started_job_tasks : Map[String, Bool] = Map([])
   let started_jobs : Map[String, Bool] = Map([])
   let started_job_services : Map[String, Array[StartedJobService]] = Map([])
-  let remaining_job_tasks : Map[String, Int] = Map([])
+  let remaining_job_tasks : Map[String, Int32] = Map([])
   let mut required_failed = false
 
   for task in selected_tasks {

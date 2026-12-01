@@ -214,7 +214,7 @@ pub async fn run_wasi_module_js(
   module_bytes : Bytes,
   env : Map[String, String],
   inputs : Map[String, String],
-  workdir? : String = "/workspace",
+  workdir~ : String = "/workspace",
 ) -> String {
   let merged_env : Map[String, String] = Map([])
   for k, v in env {
@@ -226,7 +226,7 @@ pub async fn run_wasi_module_js(
   merged_env["GITHUB_OUTPUT"] = workdir + "/github_output"
   merged_env["GITHUB_ENV"] = workdir + "/github_env"
   merged_env["GITHUB_WORKSPACE"] = workdir
-  let bytes_arr : Array[Int] = []
+  let bytes_arr : Array[Int32] = []
   for i in 0..<module_bytes.length() {
     bytes_arr.push(module_bytes[i].to_int())
   }

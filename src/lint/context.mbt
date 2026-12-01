@@ -75,7 +75,7 @@ fn make_job_type() -> ExprType {
 ///|
 pub fn build_lint_context(
   job : @ar.JobSpec,
-  step_index : Int,
+  step_index : Int32,
   all_jobs : Array[@ar.JobSpec],
 ) -> LintContext {
   let contexts : Map[String, ExprType] = Map([])

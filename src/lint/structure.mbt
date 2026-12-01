@@ -2,7 +2,7 @@
 /// Tier 1 structure validation checks for workflow specs.
 pub fn check_structure(
   workflow : @ar.WorkflowSpec,
-  strict? : Bool = false,
+  strict~ : Bool = false,
 ) -> Array[LintDiagnostic] {
   let diagnostics : Array[LintDiagnostic] = []
   for job in workflow.jobs {
@@ -24,7 +24,7 @@ fn check_duplicate_step_ids(
   job : @ar.JobSpec,
   diagnostics : Array[LintDiagnostic],
 ) -> Unit {
-  let seen : Map[String, Int] = Map([])
+  let seen : Map[String, Int32] = Map([])
   for i, step in job.steps {
     if step.id.length() > 0 {
       match seen.get(step.id) {

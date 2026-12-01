@@ -60,7 +60,7 @@ pub fn render_workflow_ascii(workflow : @ar.WorkflowSpec) -> String {
 /// Render workflow as SVG
 pub fn render_workflow_svg(
   workflow : @ar.WorkflowSpec,
-  theme? : String = "github-dark",
+  theme~ : String = "github-dark",
 ) -> String {
   let layout = layout_workflow(workflow)
   render_layout_svg(layout, viz_theme(theme))
@@ -99,7 +99,7 @@ fn escape_mermaid(text : String) -> String {
 }
 
 ///|
-fn truncate(text : String, max_len : Int) -> String {
+fn truncate(text : String, max_len : Int32) -> String {
   if text.length() <= max_len {
     text
   } else {
@@ -126,24 +126,24 @@ priv struct VizNode {
   label : String
   is_virtual : Bool
   /// Index of this node within `VizLayout::nodes`.
-  index : Int
+  index : Int32
   /// Layer (row) the node belongs to.
-  layer : Int
+  layer : Int32
   /// Character width of the rendered node (ASCII), 1 for virtual nodes.
-  width : Int
+  width : Int32
 }
 
 ///|
 priv struct VizEdge {
-  from : Int
-  to : Int
+  from : Int32
+  to : Int32
 }
 
 ///|
 priv struct VizLayout {
   nodes : Array[VizNode]
   /// Node indices per layer, in display order.
-  layers : Array[Array[Int]]
+  layers : Array[Array[Int32]]
   /// Edges between adjacent layers (virtual nodes inserted as needed).
   edges : Array[VizEdge]
 }
@@ -160,14 +160,14 @@ fn job_display_name(job : @ar.JobSpec) -> String {
 ///|
 /// Assign each job a layer equal to the longest chain of `needs`
 /// leading to it. Unknown or cyclic dependencies are ignored.
-fn compute_job_layers(workflow : @ar.WorkflowSpec) -> Map[String, Int] {
+fn compute_job_layers(workflow : @ar.WorkflowSpec) -> Map[String, Int32] {
   let jobs_by_id : Map[String, @ar.JobSpec] = Map([])
   for job in workflow.jobs {
     jobs_by_id[job.id] = job
   }
-  let layers : Map[String, Int] = Map([])
+  let layers : Map[String, Int32] = Map([])
   let visiting : Map[String, Bool] = Map([])
-  fn visit(id : String) -> Int {
+  fn visit(id : String) -> Int32 {
     match layers.get(id) {
       Some(layer) => return layer
       None => ()
@@ -198,7 +198,7 @@ fn compute_job_layers(workflow : @ar.WorkflowSpec) -> Map[String, Int] {
 fn layout_workflow(workflow : @ar.WorkflowSpec) -> VizLayout {
   let job_layers = compute_job_layers(workflow)
   let nodes : Array[VizNode] = []
-  let node_index : Map[String, Int] = Map([])
+  let node_index : Map[String, Int32] = Map([])
   let mut layer_count = 0
   for job in workflow.jobs {
     let layer = job_layers.get(job.id).unwrap_or(0)
@@ -213,7 +213,7 @@ fn layout_workflow(workflow : @ar.WorkflowSpec) -> VizLayout {
       width: label.length() + 4,
     })
   }
-  let layers : Array[Array[Int]] = []
+  let layers : Array[Array[Int32]] = []
   for _ in 0..<layer_count {
     layers.push([])
   }
@@ -259,11 +259,11 @@ fn layout_workflow(workflow : @ar.WorkflowSpec) -> VizLayout {
 ///|
 priv struct AsciiCanvas {
   rows : Array[Array[Char]]
-  width : Int
+  width : Int32
 }
 
 ///|
-fn AsciiCanvas::new(width : Int, height : Int) -> AsciiCanvas {
+fn AsciiCanvas::new(width : Int32, height : Int32) -> AsciiCanvas {
   let rows : Array[Array[Char]] = []
   for _ in 0..<height {
     rows.push(Array::make(width, ' '))
@@ -272,7 +272,12 @@ fn AsciiCanvas::new(width : Int, height : Int) -> AsciiCanvas {
 }
 
 ///|
-fn AsciiCanvas::put(self : AsciiCanvas, x : Int, y : Int, ch : Char) -> Unit {
+fn AsciiCanvas::put(
+  self : AsciiCanvas,
+  x : Int32,
+  y : Int32,
+  ch : Char,
+) -> Unit {
   if y < 0 || y >= self.rows.length() || x < 0 || x >= self.width {
     return
   }
@@ -280,7 +285,7 @@ fn AsciiCanvas::put(self : AsciiCanvas, x : Int, y : Int, ch : Char) -> Unit {
 }
 
 ///|
-fn AsciiCanvas::get(self : AsciiCanvas, x : Int, y : Int) -> Char {
+fn AsciiCanvas::get(self : AsciiCanvas, x : Int32, y : Int32) -> Char {
   if y < 0 || y >= self.rows.length() || x < 0 || x >= self.width {
     return ' '
   }
@@ -290,8 +295,8 @@ fn AsciiCanvas::get(self : AsciiCanvas, x : Int, y : Int) -> Char {
 ///|
 fn AsciiCanvas::put_text(
   self : AsciiCanvas,
-  x : Int,
-  y : Int,
+  x : Int32,
+  y : Int32,
   text : String,
 ) -> Unit {
   let mut cursor = x
@@ -305,8 +310,8 @@ fn AsciiCanvas::put_text(
 /// Merge a box-drawing character into the canvas so crossing lines join.
 fn AsciiCanvas::merge_line(
   self : AsciiCanvas,
-  x : Int,
-  y : Int,
+  x : Int32,
+  y : Int32,
   ch : Char,
 ) -> Unit {
   let existing = self.get(x, y)
@@ -330,7 +335,7 @@ fn AsciiCanvas::to_string(self : AsciiCanvas) -> String {
 
 ///|
 /// Connection bits: 1 = up, 2 = down, 4 = left, 8 = right
-fn box_char_bits(ch : Char) -> Int {
+fn box_char_bits(ch : Char) -> Int32 {
   match ch {
     '│' => 3
     '─' => 12
@@ -348,7 +353,7 @@ fn box_char_bits(ch : Char) -> Int {
 }
 
 ///|
-fn bits_box_char(bits : Int) -> Char {
+fn bits_box_char(bits : Int32) -> Char {
   match bits {
     1 | 2 | 3 => '│'
     4 | 8 | 12 => '─'
@@ -391,7 +396,7 @@ const ASCII_NODE_HEIGHT = 3
 const ASCII_GAP_HEIGHT = 3
 
 ///|
-fn layer_width(layout : VizLayout, layer : Array[Int]) -> Int {
+fn layer_width(layout : VizLayout, layer : Array[Int32]) -> Int32 {
   let mut width = 0
   for i, index in layer {
     if i > 0 {
@@ -404,12 +409,12 @@ fn layer_width(layout : VizLayout, layer : Array[Int]) -> Int {
 
 ///|
 /// Compute the left x offset for each node so every layer is centered.
-fn compute_node_x(layout : VizLayout) -> (Array[Int], Int) {
+fn compute_node_x(layout : VizLayout) -> (Array[Int32], Int32) {
   let mut canvas_width = 0
   for layer in layout.layers {
     canvas_width = canvas_width.max(layer_width(layout, layer))
   }
-  let xs : Array[Int] = Array::make(layout.nodes.length(), 0)
+  let xs : Array[Int32] = Array::make(layout.nodes.length(), 0)
   for layer in layout.layers {
     let total = layer_width(layout, layer)
     // Align integer centers so a lone child sits under a lone parent even
@@ -424,7 +429,7 @@ fn compute_node_x(layout : VizLayout) -> (Array[Int], Int) {
 }
 
 ///|
-fn node_center_x(layout : VizLayout, xs : Array[Int], index : Int) -> Int {
+fn node_center_x(layout : VizLayout, xs : Array[Int32], index : Int32) -> Int32 {
   let node = layout.nodes[index]
   if node.is_virtual {
     xs[index]
@@ -434,7 +439,7 @@ fn node_center_x(layout : VizLayout, xs : Array[Int], index : Int) -> Int {
 }
 
 ///|
-fn layer_top_y(layer : Int) -> Int {
+fn layer_top_y(layer : Int32) -> Int32 {
   layer * (ASCII_NODE_HEIGHT + ASCII_GAP_HEIGHT)
 }
 
@@ -442,8 +447,8 @@ fn layer_top_y(layer : Int) -> Int {
 fn draw_ascii_node(
   canvas : AsciiCanvas,
   node : VizNode,
-  x : Int,
-  y : Int,
+  x : Int32,
+  y : Int32,
 ) -> Unit {
   if node.is_virtual {
     for dy in 0..<ASCII_NODE_HEIGHT {
@@ -469,9 +474,9 @@ fn draw_ascii_node(
 /// then down into the child.
 fn draw_ascii_edge(
   canvas : AsciiCanvas,
-  from_x : Int,
-  to_x : Int,
-  gap_top : Int,
+  from_x : Int32,
+  to_x : Int32,
+  gap_top : Int32,
 ) -> Unit {
   let bus_y = gap_top + 1
   canvas.merge_line(from_x, gap_top, '│')
@@ -588,7 +593,7 @@ const SVG_LAYER_GAP = 48
 const SVG_PADDING = 24
 
 ///|
-fn svg_node_width(node : VizNode) -> Int {
+fn svg_node_width(node : VizNode) -> Int32 {
   if node.is_virtual {
     0
   } else {
@@ -597,7 +602,7 @@ fn svg_node_width(node : VizNode) -> Int {
 }
 
 ///|
-fn svg_layer_width(layout : VizLayout, layer : Array[Int]) -> Int {
+fn svg_layer_width(layout : VizLayout, layer : Array[Int32]) -> Int32 {
   let mut width = 0
   for i, index in layer {
     if i > 0 {
@@ -631,8 +636,8 @@ fn render_layout_svg(layout : VizLayout, theme : VizTheme) -> String {
   }
   let width = content_width + SVG_PADDING * 2
   let height = content_height + SVG_PADDING * 2
-  let xs : Array[Int] = Array::make(layout.nodes.length(), 0)
-  let ys : Array[Int] = Array::make(layout.nodes.length(), 0)
+  let xs : Array[Int32] = Array::make(layout.nodes.length(), 0)
+  let ys : Array[Int32] = Array::make(layout.nodes.length(), 0)
   for layer_index, layer in layout.layers {
     let total = svg_layer_width(layout, layer)
     let mut cursor = SVG_PADDING + content_width / 2 - total / 2
@@ -642,7 +647,7 @@ fn render_layout_svg(layout : VizLayout, theme : VizTheme) -> String {
       cursor += svg_node_width(layout.nodes[index]) + SVG_NODE_GAP
     }
   }
-  fn center_x(index : Int) -> Int {
+  fn center_x(index : Int32) -> Int32 {
     xs[index] + svg_node_width(layout.nodes[index]) / 2
   }
 

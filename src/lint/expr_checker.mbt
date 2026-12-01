@@ -3,7 +3,7 @@ priv struct ExprChecker {
   ctx : LintContext
   diagnostics : Array[LintDiagnostic]
   job_id : String
-  step_index : Int
+  step_index : Int32
   field : String
 }
 
@@ -11,7 +11,7 @@ priv struct ExprChecker {
 fn ExprChecker::new(
   ctx : LintContext,
   job_id : String,
-  step_index : Int,
+  step_index : Int32,
   field : String,
 ) -> ExprChecker {
   { ctx, diagnostics: [], job_id, step_index, field, }
@@ -274,7 +274,7 @@ pub fn check_expression(
   source : String,
   ctx : LintContext,
   job_id : String,
-  step_index : Int,
+  step_index : Int32,
   field : String,
 ) -> Array[LintDiagnostic] {
   let (expr, parse_errors) = parse_expression(source)

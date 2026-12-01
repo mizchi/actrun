@@ -31,7 +31,7 @@ pub fn parse_key_values(fs : &Fs, path : String) -> Map[String, String] {
 }
 
 ///|
-fn find_eq_index(s : String) -> Int {
+fn find_eq_index(s : String) -> Int32 {
   let eq_code = '='.to_int().to_uint16()
   for i in 0..<s.length() {
     if s.unsafe_get(i) == eq_code {

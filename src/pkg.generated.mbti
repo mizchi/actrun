@@ -67,13 +67,13 @@ pub fn new_backend_capabilities(host? : Bool, docker? : Bool, wasm? : Bool) -> B
 
 pub fn new_concurrency_spec(String, cancel_in_progress? : String?) -> ConcurrencySpec
 
-pub fn new_job(String, Array[StepSpec], name? : String, if_condition? : String, needs? : Array[String], outputs? : Map[String, String], permissions? : PermissionsSpec?, concurrency? : ConcurrencySpec?, runs_on? : Array[String], env? : Map[String, String], defaults? : RunDefaults, matrix? : JobMatrixSpec?, reusable_workflow? : String?, reusable_workflow_with? : Map[String, String], reusable_workflow_secrets? : Map[String, String], reusable_workflow_inherit_secrets? : Bool, container? : JobContainerSpec?, container_image? : String?, services? : Map[String, JobContainerSpec], timeout_minutes? : Int, environment? : String) -> JobSpec
+pub fn new_job(String, Array[StepSpec], name? : String, if_condition? : String, needs? : Array[String], outputs? : Map[String, String], permissions? : PermissionsSpec?, concurrency? : ConcurrencySpec?, runs_on? : Array[String], env? : Map[String, String], defaults? : RunDefaults, matrix? : JobMatrixSpec?, reusable_workflow? : String?, reusable_workflow_with? : Map[String, String], reusable_workflow_secrets? : Map[String, String], reusable_workflow_inherit_secrets? : Bool, container? : JobContainerSpec?, container_image? : String?, services? : Map[String, JobContainerSpec], timeout_minutes? : Int32, environment? : String) -> JobSpec
 
 pub fn new_job_container_credentials_spec(String, String) -> JobContainerCredentialsSpec
 
 pub fn new_job_container_spec(String, credentials? : JobContainerCredentialsSpec?, env? : Map[String, String], ports? : Array[String], volumes? : Array[String], options? : String?) -> JobContainerSpec
 
-pub fn new_job_matrix(Array[Map[String, String]], fail_fast? : Bool, max_parallel? : Int?) -> JobMatrixSpec
+pub fn new_job_matrix(Array[Map[String, String]], fail_fast? : Bool, max_parallel? : Int32?) -> JobMatrixSpec
 
 pub fn new_local_action(Array[StepSpec], name? : String, inputs? : Map[String, String], outputs? : Map[String, String]) -> LocalActionSpec
 
@@ -85,13 +85,13 @@ pub fn new_push_trigger(branches? : Array[String], branches_ignore? : Array[Stri
 
 pub fn new_run_defaults(shell? : String?, working_directory? : String?) -> RunDefaults
 
-pub fn new_run_step(String, String, name? : String, shell? : String?, working_directory? : String?, env? : Map[String, String], if_condition? : String, with_values? : Map[String, String], continue_on_error? : String, timeout_minutes? : Int) -> StepSpec
+pub fn new_run_step(String, String, name? : String, shell? : String?, working_directory? : String?, env? : Map[String, String], if_condition? : String, with_values? : Map[String, String], continue_on_error? : String, timeout_minutes? : Int32) -> StepSpec
 
 pub fn new_shell_env(Map[String, String], cwd? : String, write_file? : (String, String, Bool) -> Bool, read_file? : (String) -> String?, file_exists? : (String) -> Bool, is_dir? : (String) -> Bool, mkdir? : (String) -> Bool, remove? : (String) -> Bool) -> ShellEnv
 
-pub fn new_task_plan(String, String, String, String, String, String, String, String, String, Array[String], Map[String, String], with_values? : Map[String, String], action? : ResolvedAction?, action_scope? : String?, requires_action_started? : Bool, continue_on_error? : String, timeout_minutes? : Int) -> TaskPlan
+pub fn new_task_plan(String, String, String, String, String, String, String, String, String, Array[String], Map[String, String], with_values? : Map[String, String], action? : ResolvedAction?, action_scope? : String?, requires_action_started? : Bool, continue_on_error? : String, timeout_minutes? : Int32) -> TaskPlan
 
-pub fn new_uses_step(String, String, name? : String, env? : Map[String, String], if_condition? : String, with_values? : Map[String, String], continue_on_error? : String, timeout_minutes? : Int) -> StepSpec
+pub fn new_uses_step(String, String, name? : String, env? : Map[String, String], if_condition? : String, with_values? : Map[String, String], continue_on_error? : String, timeout_minutes? : Int32) -> StepSpec
 
 pub fn new_workflow(String, Array[JobSpec], run_name? : String, trigger? : PushTrigger, pull_request_trigger? : PushTrigger?, workflow_call? : Bool, workflow_call_spec? : WorkflowCallSpec?, permissions? : PermissionsSpec?, concurrency? : ConcurrencySpec?, env? : Map[String, String], defaults? : RunDefaults) -> WorkflowSpec
 
@@ -135,7 +135,7 @@ pub fn select_workflow_job(WorkflowSpec, String) -> WorkflowSpec
 
 pub fn select_workflow_step(WorkflowSpec, String, String) -> WorkflowSpec
 
-pub fn shell_exec(ShellEnv, String) -> Int
+pub fn shell_exec(ShellEnv, String) -> Int32
 
 pub fn shell_stderr(ShellEnv) -> String
 
@@ -246,7 +246,7 @@ pub struct JobContainerSpec {
 pub struct JobMatrixSpec {
   rows : Array[Map[String, String]]
   fail_fast : Bool
-  max_parallel : Int?
+  max_parallel : Int32?
 }
 
 pub struct JobSpec {
@@ -269,7 +269,7 @@ pub struct JobSpec {
   services : Map[String, JobContainerSpec]
   container : JobContainerSpec?
   container_image : String?
-  timeout_minutes : Int
+  timeout_minutes : Int32
   environment : String
 }
 
@@ -366,7 +366,7 @@ pub struct ShellEnv {
   mut cwd : String
   stdout_buf : Array[String]
   stderr_buf : Array[String]
-  mut exit_code : Int
+  mut exit_code : Int32
   mut exit_called : Bool
   write_file : (String, String, Bool) -> Bool
   read_file : (String) -> String?
@@ -387,15 +387,16 @@ pub struct StepSpec {
   with_values : Map[String, String]
   if_condition : String
   continue_on_error : String
-  timeout_minutes : Int
+  timeout_minutes : Int32
 }
 
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub struct StoreEnvEntry {
   key : String
   value : String
-} derive(ToJson, @debug.Debug, @json.FromJson)
-pub fn StoreEnvEntry::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn StoreEnvEntry::to_json(Self) -> Json
+}
+pub fn StoreEnvEntry::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn StoreEnvEntry::to_json(Self) -> @json.Json
 pub fn StoreEnvEntry::to_repr(Self) -> @debug.Repr
 
 pub enum StoreMode {
@@ -403,36 +404,40 @@ pub enum StoreMode {
   HttpStore(String)
 }
 
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub struct StoreOutputEntry {
   key : String
   value : String
-} derive(ToJson, @debug.Debug, @json.FromJson)
-pub fn StoreOutputEntry::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn StoreOutputEntry::to_json(Self) -> Json
+}
+pub fn StoreOutputEntry::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn StoreOutputEntry::to_json(Self) -> @json.Json
 pub fn StoreOutputEntry::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub struct StorePathEntry {
   path : String
-} derive(ToJson, @debug.Debug, @json.FromJson)
-pub fn StorePathEntry::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn StorePathEntry::to_json(Self) -> Json
+}
+pub fn StorePathEntry::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn StorePathEntry::to_json(Self) -> @json.Json
 pub fn StorePathEntry::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub struct StoreStepResult {
   outputs : Map[String, String]
   env_updates : Map[String, String]
   path_entries : Array[String]
   summary : String
-} derive(ToJson, @debug.Debug, @json.FromJson)
-pub fn StoreStepResult::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn StoreStepResult::to_json(Self) -> Json
+}
+pub fn StoreStepResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn StoreStepResult::to_json(Self) -> @json.Json
 pub fn StoreStepResult::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub struct StoreSummaryEntry {
   content : String
-} derive(ToJson, @debug.Debug, @json.FromJson)
-pub fn StoreSummaryEntry::from_json(Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
-pub fn StoreSummaryEntry::to_json(Self) -> Json
+}
+pub fn StoreSummaryEntry::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn StoreSummaryEntry::to_json(Self) -> @json.Json
 pub fn StoreSummaryEntry::to_repr(Self) -> @debug.Repr
 
 pub struct TaskPlan {
@@ -452,14 +457,14 @@ pub struct TaskPlan {
   action_scope : String?
   requires_action_started : Bool
   continue_on_error : String
-  timeout_minutes : Int
+  timeout_minutes : Int32
 }
 
 pub struct TaskRunReport {
   id : String
   kind : String
   status : String
-  code : Int
+  code : Int32
   duration_ms : UInt64
   shell : String
   script : String
@@ -470,24 +475,24 @@ pub struct TaskRunReport {
 }
 
 pub struct WasmDceReport {
-  removable_functions : Int
-  removable_bytes : Int
+  removable_functions : Int32
+  removable_bytes : Int32
   ok : Bool
   error : String
 }
 
 pub struct WasmModuleInfo {
-  total_bytes : Int
-  function_count : Int
-  import_count : Int
-  export_count : Int
+  total_bytes : Int32
+  function_count : Int32
+  import_count : Int32
+  export_count : Int32
   valid : Bool
   error : String
 }
 
 pub struct WasmOptimizeResult {
-  original_size : Int
-  optimized_size : Int
+  original_size : Int32
+  optimized_size : Int32
   optimized_bytes : Bytes
   ok : Bool
   error : String

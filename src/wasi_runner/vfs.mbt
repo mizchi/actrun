@@ -17,7 +17,7 @@ pub fn VirtualFs::write(
   self : VirtualFs,
   path : String,
   content : String,
-  append? : Bool = false,
+  append~ : Bool = false,
 ) -> Unit {
   if append {
     self.files[path] = self.files.get(path).unwrap_or("") + content
@@ -112,7 +112,7 @@ pub fn VirtualFs::is_dir(self : VirtualFs, path : String) -> Bool {
 }
 
 ///|
-fn find_char_index(s : String, target : Char) -> Int {
+fn find_char_index(s : String, target : Char) -> Int32 {
   let code = target.to_int().to_uint16()
   let mut idx = 0
   while idx < s.length() {

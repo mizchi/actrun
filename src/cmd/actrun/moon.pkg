@@ -3,14 +3,13 @@ import {
   "mizchi/bitflow/workflow" @wf,
   "mizchi/actrun/lint",
   "mizchi/jq",
-  "bobzhang/toml",
+  "moonbit-community/toml",
   "moonbitlang/async",
   "moonbitlang/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
   "moonbitlang/x/fs" @xfs,
-  "moonbitlang/x/sys" @xsys,
 }
 
 import {

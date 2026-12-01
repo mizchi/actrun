@@ -5,7 +5,7 @@ set -euo pipefail
 # Usage: bash scripts/snapshot_examples_verify.sh [example...]
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CLI_BIN="$REPO_ROOT/_build/native/debug/build/cmd/actrun/actrun.exe"
+CLI_BIN="$REPO_ROOT/_build/native/debug/build/mizchi/actrun/cmd/actrun/actrun.exe"
 SNAPSHOT_DIR="$REPO_ROOT/testdata/snapshots/examples"
 ACTUAL_DIR="$REPO_ROOT/_build/snapshot-verify-examples"
 

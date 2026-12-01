@@ -3,8 +3,8 @@
 async fn run_command(
   cmd : String,
   args : Array[String],
-  cwd? : String = ".",
-) -> (Int, String, String) {
+  cwd~ : String = ".",
+) -> (Int32, String, String) {
   let (code, stdout, stderr) = @process.collect_output(cmd, args, cwd~)
   (code, stdout.text(), stderr.text())
 }
@@ -15,8 +15,8 @@ async fn run_command_with_stdin(
   cmd : String,
   args : Array[String],
   stdin_text : String,
-  cwd? : String = ".",
-) -> (Int, String, String) {
+  cwd~ : String = ".",
+) -> (Int32, String, String) {
   // Pipe stdin via printf to avoid write_to_process API complexity
   let quoted_args = args.map(fn(a) { shell_quote(a) })
   let shell_cmd = "printf '%s' " +

@@ -13,8 +13,8 @@ fn shell_var_ref(name : String) -> String {
 /// Convert a workflow to a shell script (experimental)
 pub fn workflow_to_shell(
   workflow : @ar.WorkflowSpec,
-  reusable_workflows? : Map[String, @ar.WorkflowSpec] = Map([]),
-  parallel? : Bool = false,
+  reusable_workflows~ : Map[String, @ar.WorkflowSpec] = Map([]),
+  parallel~ : Bool = false,
 ) -> String {
   let out : Array[String] = []
   out.push("#!/usr/bin/env bash")
@@ -234,7 +234,7 @@ fn compute_layers(jobs : Array[@ar.JobSpec]) -> Array[Array[@ar.JobSpec]] {
   for job in jobs {
     job_map[job.id] = job
   }
-  let assigned : Map[String, Int] = Map([]) // job_id → layer
+  let assigned : Map[String, Int32] = Map([]) // job_id → layer
   let layers : Array[Array[@ar.JobSpec]] = []
   // Assign layers iteratively
   let mut changed = true
@@ -498,7 +498,7 @@ fn emit_job_body(job : @ar.JobSpec, out : Array[String]) -> Unit {
 ///|
 fn emit_step(
   step : @ar.StepSpec,
-  index : Int,
+  index : Int32,
   job_id : String,
   out : Array[String],
   indent~ : String,
@@ -1232,7 +1232,7 @@ fn to_shell_var(s : String) -> String {
       (ch >= '0' && ch <= '9') {
       buf.write_char(
         if ch >= 'a' && ch <= 'z' {
-          Int::unsafe_to_char(ch.to_int() - 32)
+          Int32::unsafe_to_char(ch.to_int() - 32)
         } else {
           ch
         },
@@ -1264,7 +1264,7 @@ fn split_by_dot(s : String) -> Array[String] {
 }
 
 ///|
-fn find_substr(text : String, pattern : String, from : Int) -> Int {
+fn find_substr(text : String, pattern : String, from : Int32) -> Int32 {
   if pattern.length() == 0 {
     return from
   }

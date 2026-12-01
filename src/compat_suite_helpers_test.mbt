@@ -67,7 +67,7 @@ fn compat_expect_suite_source(
 fn compat_prepare_suite_fixture_auto(
   suite : CompatFixtureSuite,
   fixture_name : String,
-  copy_fixture? : Bool = false,
+  copy_fixture~ : Bool = false,
 ) -> (CompatFixture, @actrun.WorkflowSpec, String) raise {
   let fixture_dir = compat_fixture_dir(suite.fixture_root, fixture_name)
   if copy_fixture {
@@ -168,7 +168,7 @@ fn compat_expect_lowered_languageservices_fixture(
 #cfg(target="native")
 fn compat_prepare_act_fixture_auto(
   fixture_name : String,
-  copy_fixture? : Bool = false,
+  copy_fixture~ : Bool = false,
 ) -> (CompatFixture, @actrun.WorkflowSpec, String) raise {
   compat_prepare_suite_fixture_auto(
     compat_act_suite(),

@@ -303,7 +303,7 @@ test "configured_wasm_bin: v8 defaults to ACTRUN_NODE_BIN" {
 async fn wbtest_run(
   cmd : String,
   args : Array[String],
-) -> (Int, String, String) {
+) -> (Int32, String, String) {
   let (code, stdout, stderr) = @process.collect_output(cmd, args)
   (code, stdout.text(), stderr.text())
 }

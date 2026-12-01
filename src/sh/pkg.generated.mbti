@@ -10,9 +10,9 @@ pub fn parse_word_parts(String) -> Word
 
 // Errors
 pub suberror LexError {
-  UnterminatedString(Int, Int)
-  UnexpectedChar(Char, Int, Int)
-  InvalidEscape(Char, Int, Int)
+  UnterminatedString(Int32, Int32)
+  UnexpectedChar(Char, Int32, Int32)
+  InvalidEscape(Char, Int32, Int32)
 }
 pub fn LexError::output(Self, &Logger) -> Unit
 pub fn LexError::to_string(Self) -> String
@@ -20,8 +20,8 @@ pub impl Show for LexError
 
 pub suberror ParseError {
   LexError(String)
-  UnexpectedToken(String, String, Int, Int)
-  ExpectedWord(Int, Int)
+  UnexpectedToken(String, String, Int32, Int32)
+  ExpectedWord(Int32, Int32)
   UnexpectedEof
 }
 pub fn ParseError::output(Self, &Logger) -> Unit
@@ -86,9 +86,9 @@ pub fn IfClause::new(CommandList, CommandList) -> Self
 pub struct Lexer {
   input : String
   chars : Array[Char]
-  mut pos : Int
-  mut line : Int
-  mut col : Int
+  mut pos : Int32
+  mut line : Int32
+  mut col : Int32
 }
 pub fn Lexer::new(String) -> Self
 pub fn Lexer::next_token(Self) -> Token raise LexError
@@ -103,7 +103,7 @@ pub enum ListOp {
 
 pub struct Parser {
   tokens : Array[Token]
-  mut pos : Int
+  mut pos : Int32
 }
 pub fn Parser::new(Array[Token]) -> Self
 pub fn Parser::parse_command(Self) -> Command raise ParseError
@@ -121,13 +121,13 @@ pub fn Pipeline::with_bang(Self) -> Self
 
 pub struct Redirect {
   kind : RedirectKind
-  fd : Int?
+  fd : Int32?
   target : Word
 }
 pub fn Redirect::append(Word) -> Self
 pub fn Redirect::input(Word) -> Self
 pub fn Redirect::output(Word) -> Self
-pub fn Redirect::with_fd(Self, Int) -> Self
+pub fn Redirect::with_fd(Self, Int32) -> Self
 
 pub enum RedirectKind {
   Input
@@ -152,21 +152,21 @@ pub fn SimpleCommand::with_redirects(Self, Array[Redirect]) -> Self
 
 pub struct Token {
   kind : TokenKind
-  line : Int
-  col : Int
+  line : Int32
+  col : Int32
 }
-pub fn Token::eof(Int, Int) -> Self
+pub fn Token::eof(Int32, Int32) -> Self
 pub fn Token::get_word(Self) -> String?
 pub fn Token::is_redirect(Self) -> Bool
 pub fn Token::is_reserved(Self) -> Bool
 pub fn Token::is_separator(Self) -> Bool
 pub fn Token::is_word(Self) -> Bool
-pub fn Token::new(TokenKind, Int, Int) -> Self
-pub fn Token::word(String, Int, Int) -> Self
+pub fn Token::new(TokenKind, Int32, Int32) -> Self
+pub fn Token::word(String, Int32, Int32) -> Self
 
 pub enum TokenKind {
   Word(String)
-  IoNumber(Int)
+  IoNumber(Int32)
   Pipe
   PipeAnd
   And

@@ -48,7 +48,7 @@ fn main {
 }
 
 ///|
-fn find_eq(s : String) -> Int {
+fn find_eq(s : String) -> Int32 {
   let eq = '='.to_int().to_uint16()
   let mut idx = 0
   while idx < s.length() {

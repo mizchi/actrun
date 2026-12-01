@@ -231,7 +231,7 @@ async fn test_support_prepare_fake_wasm_bin(
 async fn test_support_prepare_fake_docker_bin(
   workspace : String,
   log_path : String,
-  inspect_sequence? : String = "healthy",
+  inspect_sequence~ : String = "healthy",
 ) -> String {
   let bin_dir = workspace + "/bin"
   test_support_ensure_dir(bin_dir)

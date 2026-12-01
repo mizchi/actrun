@@ -4,6 +4,7 @@ package "mizchi/actrun/sandbox"
 import {
   "mizchi/actrun",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -30,15 +31,16 @@ pub fn MemFs::remove(Self, String) -> Bool
 pub fn MemFs::write(Self, String, String, Bool) -> Unit
 pub impl Fs for MemFs
 
+#derive(@debug.Debug, @json.ToJson)
 pub struct StepResult {
   status : String
-  exit_code : Int
+  exit_code : Int32
   stdout : String
   stderr : String
   outputs : Map[String, String]
   env_updates : Map[String, String]
-} derive(ToJson, @debug.Debug)
-pub fn StepResult::to_json(Self) -> Json
+}
+pub fn StepResult::to_json(Self) -> @json.Json
 pub fn StepResult::to_repr(Self) -> @debug.Repr
 
 // Type aliases

@@ -39,7 +39,7 @@ fn action_cache_parse_int64(value : StringView) -> Int64 raise {
 }
 
 ///|
-fn read_exec_int(path : String) -> Int? {
+fn read_exec_int(path : String) -> Int32? {
   guard read_exec_text(path) is Some(content) else { return None }
   let trimmed = content.trim(chars=" \t\r\n").to_owned()
   if trimmed.length() == 0 {
@@ -86,7 +86,7 @@ fn read_cache_entry_key(cache_root : String) -> String? {
 }
 
 ///|
-fn read_cache_entry_sequence(cache_root : String) -> Int {
+fn read_cache_entry_sequence(cache_root : String) -> Int32 {
   read_exec_int(cache_sequence_metadata_path(cache_root)).unwrap_or(0)
 }
 

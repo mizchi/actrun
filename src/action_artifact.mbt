@@ -160,9 +160,9 @@ fn artifact_match_segment(pattern : String, text : String) -> Bool {
 ///|
 fn artifact_match_path_segments(
   patterns : Array[String],
-  pattern_index : Int,
+  pattern_index : Int32,
   segments : Array[String],
-  segment_index : Int,
+  segment_index : Int32,
 ) -> Bool {
   if pattern_index >= patterns.length() {
     return segment_index >= segments.length()
@@ -221,7 +221,7 @@ fn artifact_collect_relative_files(
   current_abs : String,
   relative_prefix : String,
   files : Array[String],
-  include_hidden? : Bool = false,
+  include_hidden~ : Bool = false,
 ) -> Unit {
   let entries = try @xfs.read_dir(current_abs) catch {
     _ => []
@@ -276,7 +276,7 @@ fn artifact_collect_absolute_files(
 ///|
 fn artifact_workspace_relative_files(
   workspace_root : String,
-  include_hidden? : Bool = false,
+  include_hidden~ : Bool = false,
 ) -> Array[String] {
   let workspace_abs = absolute_exec_path(resolve_task_cwd(workspace_root, ""))
   let files : Array[String] = []
@@ -343,7 +343,7 @@ fn artifact_common_ancestor(paths : Array[String]) -> String {
 fn artifact_select_upload_files(
   workspace_root : String,
   upload_paths : Array[String],
-  include_hidden? : Bool = false,
+  include_hidden~ : Bool = false,
 ) -> ArtifactUploadSelection {
   let included_roots : Array[String] = []
   let included_files : Map[String, Bool] = Map([])

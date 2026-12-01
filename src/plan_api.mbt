@@ -34,7 +34,7 @@ pub struct PlanStep {
 ///|
 pub fn plan_workflow(
   yaml_text : String,
-  workspace_root? : String = "",
+  workspace_root~ : String = "",
 ) -> PlanResult {
   let parsed = parse_workflow_yaml(yaml_text)
   guard parsed.workflow is Some(workflow) else {

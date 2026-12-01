@@ -5,7 +5,7 @@ set -euo pipefail
 # Usage: bash scripts/snapshot_export.sh [example...]
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CLI_BIN="$REPO_ROOT/_build/native/debug/build/cmd/actrun/actrun.exe"
+CLI_BIN="$REPO_ROOT/_build/native/debug/build/mizchi/actrun/cmd/actrun/actrun.exe"
 SNAPSHOT_DIR="$REPO_ROOT/testdata/snapshots/export"
 
 if [ ! -x "$CLI_BIN" ]; then

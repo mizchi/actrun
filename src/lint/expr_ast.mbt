@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Debug)
 pub enum Expr {
   Literal(ExprLiteral)
   Ident(String)
@@ -7,22 +8,25 @@ pub enum Expr {
   UnaryOp(UnaryOp, Expr)
   BinaryOp(BinaryOp, Expr, Expr)
   FunctionCall(String, Array[Expr])
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub enum ExprLiteral {
   LitString(String)
   LitNumber(String)
   LitBool(Bool)
   LitNull
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub enum UnaryOp {
   OpNot
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 pub enum BinaryOp {
   OpAnd
   OpOr
@@ -32,7 +36,7 @@ pub enum BinaryOp {
   OpLe
   OpGt
   OpGe
-} derive(Eq, Debug)
+}
 
 ///|
 pub impl Show for Expr with fn output(self, logger) {

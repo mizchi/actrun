@@ -20,12 +20,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          submodules: true
       - name: Secretlint
         if: ${{ !env.ACTRUN_LOCAL }}
         run: npx --yes -p secretlint -p @secretlint/secretlint-rule-preset-recommend secretlint "**/*"
-      - name: Checkout bit dependency
-        if: ${{ !env.ACTRUN_LOCAL }}
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
       - name: Setup just
         uses: taiki-e/install-action@e9e8e031bcd90cdbe8ac6bb1d376f8596e587fbf # v2.70.2
         with:
@@ -66,9 +65,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - name: Checkout bit dependency
-        if: ${{ !env.ACTRUN_LOCAL }}
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
+        with:
+          submodules: true
       - name: Setup just
         uses: taiki-e/install-action@e9e8e031bcd90cdbe8ac6bb1d376f8596e587fbf # v2.70.2
         with:
@@ -107,7 +105,7 @@ jobs:
           ACTRUN_WASM_BIN: ${{ runner.temp }}/fake-wasm-runner.sh
           ACTRUN_WASM_SKIP_VALIDATE: "true"
         run: |
-          ACTRUN=_build/native/debug/build/cmd/actrun/actrun.exe
+          ACTRUN=_build/native/debug/build/mizchi/actrun/cmd/actrun/actrun.exe
           "$ACTRUN" .github/workflows/compat-wasi-node-sidecar.yml --trigger push --local --trust
       - name: Compare GitHub and actrun results
         env:
@@ -131,9 +129,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - name: Checkout bit dependency
-        if: ${{ !env.ACTRUN_LOCAL }}
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
+        with:
+          submodules: true
       - name: Setup just
         uses: taiki-e/install-action@e9e8e031bcd90cdbe8ac6bb1d376f8596e587fbf # v2.70.2
         with:
@@ -157,6 +154,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          submodules: true
       - uses: ./.github/actions/setup-nix
       - name: Build
         run: nix build
@@ -169,9 +168,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - name: Checkout bit dependency
-        if: ${{ !env.ACTRUN_LOCAL }}
-        run: git clone --depth 1 https://github.com/bit-vcs/bit.git ../../bit-vcs/bit
+        with:
+          submodules: true
       - name: Setup just
         uses: taiki-e/install-action@e9e8e031bcd90cdbe8ac6bb1d376f8596e587fbf # v2.70.2
         with:
