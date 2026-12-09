@@ -2777,6 +2777,79 @@ async test "executor: builtin cache resolves expressions in with: inputs" {
 
 ///|
 #cfg(target="native")
+async test "executor: operators in with: and env: expressions are evaluated" {
+  let workspace = prepare_workspace("executor-operator-expressions")
+  ensure_dir(workspace + "/.github")
+  ensure_dir(workspace + "/.github/actions")
+  ensure_dir(workspace + "/.github/actions/show")
+  let action_src =
+    #|name: Show
+    #|inputs:
+    #|  flag:
+    #|    default: unset
+    #|  tag:
+    #|    default: unset
+    #|runs:
+    #|  using: composite
+    #|  steps:
+    #|    - id: print
+    #|      run: printf '%s|%s' "$FLAG" "$TAG"
+    #|      shell: bash
+    #|      env:
+    #|        FLAG: ${{ inputs.flag }}
+    #|        TAG: ${{ inputs.tag }}
+  @xfs.write_string_to_file(
+    workspace + "/.github/actions/show/action.yml",
+    action_src,
+  )
+
+  let workflow = @actrun.new_workflow("ci", [
+    @actrun.new_job(
+      "build",
+      [
+        @actrun.new_uses_step("show", "./.github/actions/show", with_values={
+          "flag": "${{ github.workflow == 'ci' }}",
+          "tag": "${{ env.GREETING == 'hello' && 'latest' || 'dev' }}",
+        }),
+        @actrun.new_run_step(
+          "read",
+          "printf '%s|%s|%s' \"$NOT_HELLO\" \"$PICK\" \"$NEGATED\"",
+          shell=Some("bash"),
+          env={
+            "NOT_HELLO": "${{ env.GREETING != 'hello' }}",
+            "PICK": "${{ env.MISSING || env.GREETING }}",
+            "NEGATED": "${{ !env.MISSING }}",
+          },
+        ),
+      ],
+      env={ "GREETING": "hello" },
+    ),
+  ])
+
+  let lowered = @actrun.lower_push_workflow_in_workspace(workflow, workspace)
+  @debug.debug_inspect(lowered.errors, content="[]")
+
+  let report = @actrun.execute_lowered_native(lowered, workspace_root=workspace)
+
+  @debug.debug_inspect(report.ok, content="true")
+  let show = expect_task_report(report, "build/show__print")
+  @debug.debug_inspect(
+    show.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"true|latest"
+    ),
+  )
+  let read = expect_task_report(report, "build/read")
+  @debug.debug_inspect(
+    read.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"false|hello|true"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
 async test "executor: builtin cache action auto-saves across job container jobs" {
   let workspace = prepare_workspace("executor-builtin-cache-container")
   test_support_remove_tree(executor_test_cache_store_root(workspace))

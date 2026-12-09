@@ -1099,6 +1099,79 @@ fn evaluate_string_function_expression(
 }
 
 ///|
+fn if_expression_has_operator(text : String) -> Bool {
+  let trimmed = strip_if_outer_parens(text)
+  if trimmed.has_prefix("!") {
+    return true
+  }
+  for op in ["||", "&&", "==", "!=", "<", ">"] {
+    if find_top_level_if_operator(trimmed, op) is Some(_) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// The value GitHub Actions gives an expression with operators: `a || b` is
+/// the first truthy operand (else the last), `a && b` the first falsy one
+/// (else the last), and comparisons and `!` are booleans.
+fn eval_if_expression_value(
+  text : String,
+  ctx : IfConditionContext,
+) -> ConditionValue {
+  let trimmed = strip_if_outer_parens(text)
+  match find_top_level_if_operator(trimmed, "||") {
+    Some(idx) => {
+      let left = eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx)
+      if if_condition_value_truthy(left) {
+        return left
+      }
+      return eval_if_expression_value(
+        if_text_slice(trimmed, idx + 2, trimmed.length()),
+        ctx,
+      )
+    }
+    None => ()
+  }
+  match find_top_level_if_operator(trimmed, "&&") {
+    Some(idx) => {
+      let left = eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx)
+      if !if_condition_value_truthy(left) {
+        return left
+      }
+      return eval_if_expression_value(
+        if_text_slice(trimmed, idx + 2, trimmed.length()),
+        ctx,
+      )
+    }
+    None => ()
+  }
+  if if_expression_has_operator(trimmed) {
+    if_condition_value_from_json(
+      Json::boolean(eval_if_condition_bool(trimmed, ctx)),
+    )
+  } else {
+    if_condition_atom_value(trimmed, ctx)
+  }
+}
+
+///|
+/// The text GitHub Actions substitutes for a `${{ }}` expression with
+/// operators (`a == b`, `!a`, `a && 'x' || 'y'`). None when it has no
+/// operator, or uses something the evaluator does not support.
+fn evaluate_operator_expression(
+  text : String,
+  ctx : IfConditionContext,
+) -> String? {
+  if if_expression_has_operator(text) && if_condition_supported(text) {
+    Some(if_condition_value_to_string(eval_if_expression_value(text, ctx)))
+  } else {
+    None
+  }
+}
+
+///|
 #warnings("-deprecated")
 fn try_parse_int64(s : String) -> Int64? {
   let v = @string.parse_int64(s) catch { _ => return None }
