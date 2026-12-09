@@ -210,28 +210,40 @@ async test "exclusive_lock_try: where hard links cannot be made, no lock file is
   }
   let free = exclusive_lock_try(lock, link=no_link) is Failed
   let free_entries = read_dir_entries_for_wbtest(root)
-  // an abandoned empty lock file, and one of a process that has exited: no
-  // claim can be made either, so they are left
+  // an abandoned empty lock file, and one of a process that has exited: the
+  // lock file's link reports the file there, as a real one does, and only a
+  // claim's link cannot be made, so the takeover is reached and refused, and
+  // the lock files are left
+  let claims_tried : Array[String] = []
+  let claim_fails = (src : String, dst : String) => {
+    if dst.contains(".taking-") {
+      claims_tried.push(dst)
+      2
+    } else {
+      exec_lock_link(src, dst)
+    }
+  }
   ignore(write_exec_text(lock, ""))
   exclusive_lock_wbtest_make_old(lock)
-  let empty = exclusive_lock_try(lock, link=no_link) is Failed
+  let empty = exclusive_lock_try(lock, link=claim_fails) is Held
   let empty_left = read_exec_text(lock)
-  ignore(write_exec_text(lock, "\{dead} \{host} 0 j-1"))
-  let exited = exclusive_lock_try(lock, link=no_link) is Failed
-  let exited_left = read_exec_text(lock) == Some("\{dead} \{host} 0 j-1")
+  let empty_claims = claims_tried.length()
+  let abandoned = "\{dead} \{host} 0 j-1"
+  ignore(write_exec_text(lock, abandoned))
+  let exited = exclusive_lock_try(lock, link=claim_fails) is Held
+  let exited_left = read_exec_text(lock) == Some(abandoned)
+  let exited_claims = claims_tried.length() - empty_claims
   @debug.debug_inspect(
     (
       free,
       free_entries,
       lock_seen[0],
-      empty,
-      empty_left,
-      exited,
-      exited_left,
+      (empty, empty_left, empty_claims),
+      (exited, exited_left, exited_claims),
       read_dir_entries_for_wbtest(root),
     ),
     content=(
-      #|(true, [], false, true, Some(""), true, true, ["lock"])
+      #|(true, [], false, (true, Some(""), 1), (true, true, 1), ["lock"])
     ),
   )
   ignore(exec_remove_tree(root))
