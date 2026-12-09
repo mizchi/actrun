@@ -78,21 +78,21 @@ fn cache_wbtest_staging(
 
 ///|
 #cfg(target="native")
-async test "publish_cache_entry: the first entry stays, a stale one is replaced" {
+async test "place_cache_entry: the first entry stays, a stale one is replaced" {
   let store = absolute_exec_path("_build/test-workspaces/cache-publish-wbtest")
   ignore(exec_remove_tree(store))
   ignore(ensure_exec_dir_recursive(store))
   let entry = store + "/k1"
   let first = cache_wbtest_staging(store, "k1-1", "k1", "ocean")
-  let published = publish_cache_entry(first, entry)
+  let published = place_cache_entry(first, entry)
   // a second save of the key finds the entry there: it is kept
   let second = cache_wbtest_staging(store, "k1-2", "k1", "river")
-  let kept = publish_cache_entry(second, entry)
+  let kept = place_cache_entry(second, entry)
   // a directory without a key file (a failed save of an older actrun) is replaced
   let stale = store + "/k2"
   ignore(ensure_exec_dir_recursive(stale))
   let third = cache_wbtest_staging(store, "k2-1", "k2", "wave")
-  let replaced = publish_cache_entry(third, stale)
+  let replaced = place_cache_entry(third, stale)
   @debug.debug_inspect(
     (
       published,
@@ -287,4 +287,69 @@ async test "next_cache_sequence: a store that an earlier actrun counted in carri
   )
   ignore(exec_remove_tree(cache_store_root(scope)))
   cache_wbtest_clear_sequence(scope)
+}
+
+///|
+#cfg(target="native")
+async test "publish_cache_entry: saves wait for the scope's lock, and keep the entry published meanwhile" {
+  let scope = absolute_exec_path("_build/test-workspaces/cache-publish-lock")
+  cache_wbtest_clear_sequence(scope)
+  let store = cache_store_root(scope)
+  ignore(exec_remove_tree(store))
+  ignore(ensure_exec_dir_recursive(store))
+  // a stale directory at the entry's place (no key file)
+  let entry = store + "/k1"
+  ignore(ensure_exec_dir_recursive(entry))
+  ignore(write_exec_text(entry + "/value.txt", "stale"))
+  let base = cache_base_root()
+  let a = cache_wbtest_staging(base, "publish-lock-a", "k1", "a")
+  let b = cache_wbtest_staging(base, "publish-lock-b", "k1", "b")
+  let c = cache_wbtest_staging(base, "publish-lock-c", "k1", "c")
+  let results : Array[String] = []
+  let while_held = @async.with_task_group(group => {
+    with_cache_scope_lock(scope, () => {
+      // saves A and C publish while save B holds the lock
+      group.spawn_bg(() => {
+        results.push("a=" + publish_cache_entry(scope, a, entry).to_string())
+      })
+      group.spawn_bg(() => {
+        results.push("c=" + publish_cache_entry(scope, c, entry).to_string())
+      })
+      @async.sleep(200)
+      let untouched = results.length() == 0 &&
+        read_exec_text(entry + "/value.txt") == Some("stale") &&
+        @xfs.path_exists(a) &&
+        @xfs.path_exists(c)
+      // B takes the stale directory away and publishes, then lets go
+      Some((untouched, place_cache_entry(b, entry)))
+    })
+  })
+  results.sort()
+  let leftovers = read_dir_entries_for_wbtest(
+    base + "/" + cache_staging_dir_name(),
+  ).filter(name => name.has_prefix("publish-lock-"))
+  @debug.debug_inspect(
+    (
+      while_held,
+      results,
+      read_exec_text(entry + "/value.txt"),
+      read_cache_entry_key(entry),
+      leftovers,
+    ),
+    content=(
+      #|(Some((true, true)), ["a=true", "c=true"], Some("b"), Some("k1"), [])
+    ),
+  )
+  ignore(exec_remove_tree(store))
+  cache_wbtest_clear_sequence(scope)
+}
+
+///|
+#cfg(target="native")
+fn read_dir_entries_for_wbtest(path : String) -> Array[String] {
+  (try @xfs.read_dir(path) catch {
+    _ => [][:]
+  } noraise {
+    names => names
+  }).to_owned()
 }

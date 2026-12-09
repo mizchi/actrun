@@ -50,8 +50,8 @@ fn cache_staging_dir_name() -> String {
 ///|
 /// Each scope's count of saves is in a directory of its own (named as its store
 /// is) under this directory of the cache root, with the lock that a save holds
-/// while it counts. It is beside the stores for the reason the staging
-/// directory is.
+/// while it counts and while it publishes its entry. It is beside the stores for
+/// the reason the staging directory is.
 fn cache_sequence_dir_name() -> String {
   "__actrun_sequence"
 }
@@ -133,17 +133,28 @@ fn read_exec_int(path : String) -> Int32? {
 }
 
 ///|
-/// Count a save in its scope, and give the save's sequence: one more than the
-/// scope's count so far, which ranks its entry above every entry counted
-/// before it. Saves count under a lock, so no two get one sequence, and a save
-/// that is slow to write its count does not set the count back.
-async fn next_cache_sequence(scope_root : String) -> Int32? {
+/// Run `f` holding the scope's lock, which saves to the scope take to count
+/// themselves and to publish their entries; None when it cannot be had.
+async fn[T] with_cache_scope_lock(
+  scope_root : String,
+  f : async () -> T?,
+) -> T? {
   let sequence_root = cache_sequence_root(scope_root)
   if !exec_ensure_dir_shared(sequence_root) {
     return None
   }
+  exec_with_exclusive_lock(sequence_root + "/lock", f)
+}
+
+///|
+/// Count a save in its scope, and give the save's sequence: one more than the
+/// scope's count so far, which ranks its entry above every entry counted
+/// before it. Saves count under the scope's lock, so no two get one sequence,
+/// and a save that is slow to write its count does not set the count back.
+async fn next_cache_sequence(scope_root : String) -> Int32? {
+  let sequence_root = cache_sequence_root(scope_root)
   let sequence_path = cache_sequence_path(scope_root)
-  exec_with_exclusive_lock(sequence_root + "/lock", () => {
+  with_cache_scope_lock(scope_root, () => {
     // a store that an earlier actrun counted in carries on from its count
     let count = match read_exec_int(sequence_path) {
       Some(count) => count
@@ -311,9 +322,11 @@ fn normalize_cache_paths(paths : Array[String]) -> Array[String] {
 
 ///|
 /// Take away a directory without a key file at an entry's place: one that an
-/// older actrun left behind from a failed save. It is renamed to `aside` first,
-/// so of several saves only one takes it; if what was taken is an entry after
-/// all (another save published it after this one looked), it is put back.
+/// older actrun left behind from a failed save. Saves publish under the scope's
+/// lock, so no other save publishes an entry there meanwhile. A writer that
+/// does not take the lock still could (an older actrun, which writes entries in
+/// place, or the JS build, which has no lock), so the directory is renamed to
+/// `aside` first, and put back if it turns out to be a complete entry.
 async fn set_aside_stale_cache_entry(
   cache_root : String,
   aside : String,
@@ -329,11 +342,12 @@ async fn set_aside_stale_cache_entry(
 }
 
 ///|
-/// Publish a save's staging directory as the cache entry, unless the entry is
-/// already there: the rename does not replace it, so of two saves of one key
-/// the first to finish is kept, and an entry is never seen half-written.
-/// The staging directory is removed when it is not published.
-async fn publish_cache_entry(staging : String, cache_root : String) -> Bool {
+/// Put a save's staging directory at the cache entry's place, unless an entry
+/// is already there: the rename does not replace it, so of two saves of one key
+/// the first to publish is kept, and an entry is never seen half-written.
+/// The staging directory is removed when it is not published. The caller holds
+/// the scope's lock.
+async fn place_cache_entry(staging : String, cache_root : String) -> Bool {
   for _ in 0..<3 {
     if exec_rename_no_replace(staging, cache_root) {
       return true
@@ -347,6 +361,28 @@ async fn publish_cache_entry(staging : String, cache_root : String) -> Bool {
   }
   ignore(exec_remove_tree(staging))
   cache_entry_complete(cache_root)
+}
+
+///|
+/// Publish a save's staging directory as the cache entry, under the scope's
+/// lock: a save that finds a stale directory at the entry's place takes it away
+/// and publishes before any other save looks, so it never takes away an entry
+/// that another save has just published.
+async fn publish_cache_entry(
+  scope_root : String,
+  staging : String,
+  cache_root : String,
+) -> Bool {
+  match
+    with_cache_scope_lock(scope_root, () => {
+      Some(place_cache_entry(staging, cache_root))
+    }) {
+    Some(published) => published
+    None => {
+      ignore(exec_remove_tree(staging))
+      false
+    }
+  }
 }
 
 ///|
@@ -432,7 +468,7 @@ async fn execute_save_cache_native(
   if !write_cache_metadata(scope_root, key, staging) {
     return fail("failed to write cache metadata for '\{key}'")
   }
-  if !publish_cache_entry(staging, cache_root) {
+  if !publish_cache_entry(scope_root, staging, cache_root) {
     return task_report_failure(
       plan,
       workspace_root,
