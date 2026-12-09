@@ -46,8 +46,13 @@ priv enum ExclusiveLockFile {
 }
 
 ///|
-/// Create the file at `path` holding `content`, unless it exists.
-fn exclusive_lock_create(path : String, content : String) -> ExclusiveLockFile {
+/// Create the file at `path` holding `content`, unless it exists. `link` makes
+/// the hard link (`exec_lock_link`; a test gives one that fails).
+fn exclusive_lock_create(
+  path : String,
+  content : String,
+  link : (String, String) -> Int32,
+) -> ExclusiveLockFile {
   let own = path +
     ".tmp-" +
     exec_lock_pid().to_string() +
@@ -57,7 +62,7 @@ fn exclusive_lock_create(path : String, content : String) -> ExclusiveLockFile {
   @xfs.write_string_to_file(own, content) catch {
     _ => return Unavailable
   }
-  match exec_lock_link(own, path) {
+  match link(own, path) {
     0 => Made
     1 => Exists
     _ => Unavailable
@@ -107,13 +112,14 @@ fn exclusive_lock_take_away(
   content : String,
   token : String,
   depth : Int32,
+  link : (String, String) -> Int32,
 ) -> Unit {
   let digest = @crypto.bytes_to_hex_string(
     @crypto.sha256(@utf8.encode(content)),
   )
   let claim = path + ".taking-" + digest.exact_view(start=0, end=24).to_owned()
   for _ in 0..<2 {
-    match exclusive_lock_create(claim, token) {
+    match exclusive_lock_create(claim, token, link) {
       Made => {
         if exclusive_lock_read(path) == Some(content) {
           exclusive_lock_remove(path)
@@ -130,7 +136,7 @@ fn exclusive_lock_take_away(
       if depth >= 3 || !exclusive_lock_holder_gone(claim, claimer) {
         return
       }
-      exclusive_lock_take_away(claim, claimer, token, depth + 1)
+      exclusive_lock_take_away(claim, claimer, token, depth + 1, link)
     }
   }
 }
@@ -159,20 +165,26 @@ fn exclusive_lock_attempt(
 /// token it then holds, Held when another holds it, or Failed when it cannot be
 /// made. It does not wait, so no other job of this process acts on the lock
 /// file in between.
-fn exclusive_lock_try(path : String) -> ExclusiveLockAttempt {
+fn exclusive_lock_try(
+  path : String,
+  link~ : (String, String) -> Int32 = exec_lock_link,
+) -> ExclusiveLockAttempt {
   let token = exclusive_lock_token()
-  match exclusive_lock_create(path, token) {
+  match exclusive_lock_create(path, token, link) {
     Exists => ()
     made => return exclusive_lock_attempt(made, token)
   }
   guard exclusive_lock_read(path) is Some(seen) else {
-    return exclusive_lock_attempt(exclusive_lock_create(path, token), token)
+    return exclusive_lock_attempt(
+      exclusive_lock_create(path, token, link),
+      token,
+    )
   }
   if !exclusive_lock_holder_gone(path, seen) {
     return Held
   }
-  exclusive_lock_take_away(path, seen, token, 0)
-  exclusive_lock_attempt(exclusive_lock_create(path, token), token)
+  exclusive_lock_take_away(path, seen, token, 0, link)
+  exclusive_lock_attempt(exclusive_lock_create(path, token, link), token)
 }
 
 ///|

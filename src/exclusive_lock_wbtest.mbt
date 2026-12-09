@@ -192,3 +192,47 @@ async test "exec_with_exclusive_lock: gives up at once where the lock file canno
   )
   ignore(exec_remove_tree(root))
 }
+
+///|
+async test "exclusive_lock_try: where hard links cannot be made, no lock file is made or taken away" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-no-links")
+  let lock = root + "/lock"
+  let host = exec_lock_host()
+  let dead = exclusive_lock_wbtest_dead_pid()
+  // a link that cannot be made; it notes whether the lock file's path held a
+  // file meanwhile (a lock file made in place would)
+  let lock_seen : Array[Bool] = []
+  let no_link = (_ : String, dst : String) => {
+    if dst == lock {
+      lock_seen.push(@xfs.path_exists(lock))
+    }
+    2
+  }
+  let free = exclusive_lock_try(lock, link=no_link) is Failed
+  let free_entries = read_dir_entries_for_wbtest(root)
+  // an abandoned empty lock file, and one of a process that has exited: no
+  // claim can be made either, so they are left
+  ignore(write_exec_text(lock, ""))
+  exclusive_lock_wbtest_make_old(lock)
+  let empty = exclusive_lock_try(lock, link=no_link) is Failed
+  let empty_left = read_exec_text(lock)
+  ignore(write_exec_text(lock, "\{dead} \{host} 0 j-1"))
+  let exited = exclusive_lock_try(lock, link=no_link) is Failed
+  let exited_left = read_exec_text(lock) == Some("\{dead} \{host} 0 j-1")
+  @debug.debug_inspect(
+    (
+      free,
+      free_entries,
+      lock_seen[0],
+      empty,
+      empty_left,
+      exited,
+      exited_left,
+      read_dir_entries_for_wbtest(root),
+    ),
+    content=(
+      #|(true, [], false, true, Some(""), true, true, ["lock"])
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
