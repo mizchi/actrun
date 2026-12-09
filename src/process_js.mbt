@@ -103,3 +103,11 @@ fn normalize_cli_args(args : Array[String]) -> Array[String] {
     args
   }
 }
+
+///|
+/// The names in a directory but `.` and `..`. On Node `@xfs.read_dir` is
+/// `readdirSync`, which reads the directory in one pass.
+#cfg(target="js")
+pub fn read_dir_entries(path : String) -> ArrayView[String] raise @xfs.IOError {
+  @xfs.read_dir(path)
+}

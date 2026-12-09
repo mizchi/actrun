@@ -6,6 +6,7 @@ import {
   "mizchi/bitflow/workflow",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "moonbitlang/x/fs",
 }
 
 // Values
@@ -120,6 +121,8 @@ pub fn plan_result_to_json(PlanResult) -> String
 pub fn plan_workflow(String, workspace_root? : String) -> PlanResult
 
 pub async fn prefetch_workflow_github_actions_native(WorkflowSpec, String, git_bin? : String?, github_base_url? : String?) -> GitHubActionPrefetchResult
+
+pub fn read_dir_entries(String) -> ArrayView[String] raise @fs.IOError
 
 pub fn read_sandbox_results(WasmSandbox) -> WasmSandboxResult
 

@@ -99,7 +99,7 @@ fn if_hash_files_collect_files(
   relative_prefix : String,
   files : Array[String],
 ) -> Unit {
-  let entries = try @xfs.read_dir(current_abs) catch {
+  let entries = try read_dir_entries(current_abs) catch {
     _ => []
   } noraise {
     value => value.to_owned()

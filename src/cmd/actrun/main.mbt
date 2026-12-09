@@ -1505,7 +1505,7 @@ fn cache_store_root_for_run(workspace_root : String) -> String {
 
 ///|
 fn sorted_dir_entries(path : String) -> Array[String] {
-  let entries = try @xfs.read_dir(path) catch {
+  let entries = try @ar.read_dir_entries(path) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -2814,7 +2814,7 @@ fn find_latest_run_for_workflow(
   if !@xfs.path_exists(run_root) {
     return None
   }
-  let entries = try @xfs.read_dir(run_root) catch {
+  let entries = try @ar.read_dir_entries(run_root) catch {
     _ => return None
   } noraise {
     value => value
@@ -3329,7 +3329,7 @@ async fn handle_init_command() -> Int32 {
 /// Recursively scan a directory for .yml/.yaml files
 fn scan_yaml_files(dir : String, prefix : String) -> Array[String] raise {
   let results : Array[String] = []
-  let entries = try @xfs.read_dir(dir) catch {
+  let entries = try @ar.read_dir_entries(dir) catch {
     _ => return results
   } noraise {
     value => value
@@ -5064,7 +5064,7 @@ async fn handle_lint_command(cli_args : Array[String]) -> Int32 {
   if paths.length() == 0 {
     // Default: lint .github/workflows/*.yml
     if @xfs.path_exists(".github/workflows") {
-      let entries = try @xfs.read_dir(".github/workflows") catch {
+      let entries = try @ar.read_dir_entries(".github/workflows") catch {
         _ => []
       } noraise {
         value => value.to_owned()
@@ -5490,7 +5490,7 @@ async fn handle_doctor_command() -> Int32 {
   }
   // Check .github/workflows/ exists
   if @xfs.path_exists(".github/workflows") {
-    let entries = try @xfs.read_dir(".github/workflows") catch {
+    let entries = try @ar.read_dir_entries(".github/workflows") catch {
       _ => []
     } noraise {
       value => value.to_owned()
@@ -6445,7 +6445,7 @@ fn remove_tree(path : String) -> Bool {
       return true
     }
     if @xfs.is_dir(path) {
-      for entry in @xfs.read_dir(path) {
+      for entry in @ar.read_dir_entries(path) {
         if !remove_tree(join_path(path, entry)) {
           return false
         }

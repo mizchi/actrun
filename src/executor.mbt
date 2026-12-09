@@ -2569,7 +2569,7 @@ fn exec_remove_tree(path : String) -> Bool {
   }
   // Only recurse into real directories (not symlinks, which were handled above)
   if exec_is_dir(path) {
-    let entries = try @xfs.read_dir(path) catch {
+    let entries = try read_dir_entries(path) catch {
       _ => []
     } noraise {
       value => value.to_owned()
@@ -2611,7 +2611,7 @@ fn exec_copy_tree(src : String, dst : String) -> Bool {
     if !ensure_exec_dir_recursive(dst) {
       return false
     }
-    let entries = try @xfs.read_dir(src) catch {
+    let entries = try read_dir_entries(src) catch {
       _ => []
     } noraise {
       value => value.to_owned()
@@ -2639,7 +2639,7 @@ fn exec_clear_dir_contents(path : String) -> Bool {
   if !ensure_exec_dir_recursive(path) {
     return false
   }
-  let entries = try @xfs.read_dir(path) catch {
+  let entries = try read_dir_entries(path) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -2661,7 +2661,7 @@ fn exec_copy_dir_contents(src : String, dst : String) -> Bool {
   if !exec_clear_dir_contents(dst) {
     return false
   }
-  let entries = try @xfs.read_dir(src) catch {
+  let entries = try read_dir_entries(src) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -4839,7 +4839,7 @@ fn cleanup_dir_entries_by_prefix(dir : String, prefix : String) -> Unit {
   if !exec_is_dir(abs_dir) {
     return
   }
-  let entries = try @xfs.read_dir(abs_dir) catch {
+  let entries = try read_dir_entries(abs_dir) catch {
     _ => []
   } noraise {
     value => value.to_owned()

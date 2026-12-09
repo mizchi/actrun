@@ -34,6 +34,7 @@ warnings = "-0029-0067"
 pkgtype(kind: "library")
 
 options(
+  "native-stub": [ "read_dir_native.c" ],
   link: {
     "js": {
       "exports": [
@@ -58,6 +59,7 @@ options(
     "process_js.mbt": [ "js" ],
     "process_native.mbt": [ "native" ],
     "quickcheck_test.mbt": [ "native" ],
+    "read_dir_wbtest.mbt": [ "native" ],
     "runner_context_test.mbt": [ "native" ],
     "runtime_test.mbt": [ "native" ],
     "test_support_github_fetch_test.mbt": [ "native" ],
