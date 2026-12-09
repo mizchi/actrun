@@ -31,6 +31,8 @@ import {
 
 warnings = "-0029-0067"
 
+pkgtype(kind: "library")
+
 options(
   link: {
     "js": {
