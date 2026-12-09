@@ -2713,6 +2713,70 @@ async test "executor: builtin cache action auto-saves on miss and restores on ne
 
 ///|
 #cfg(target="native")
+async test "executor: builtin cache resolves expressions in with: inputs" {
+  let workspace = prepare_workspace("executor-builtin-cache-with-expressions")
+  test_support_remove_tree(executor_test_cache_store_root(workspace))
+
+  let workflow = @actrun.new_workflow("ci", [
+    @actrun.new_job(
+      "save",
+      [
+        @actrun.new_run_step(
+          "write",
+          "mkdir -p cache-dir\nprintf '%s' ocean > cache-dir/value.txt\nprintf 'suffix=%s\\n' ocean >> \"$GITHUB_OUTPUT\"",
+          shell=Some("bash"),
+        ),
+        @actrun.new_uses_step("cache", "actions/cache@v4", with_values={
+          "key": "expr-${{ steps.write.outputs.suffix }}-${{ github.workflow }}",
+          "path": "cache-dir",
+        }),
+      ],
+      defaults=@actrun.new_run_defaults(shell=Some("bash")),
+    ),
+    @actrun.new_job(
+      "restore",
+      [
+        @actrun.new_run_step("clear", "rm -rf cache-dir", shell=Some("bash")),
+        @actrun.new_uses_step("restore_cache", "actions/cache@v4", with_values={
+          "key": "expr-ocean-ci",
+          "path": "cache-dir",
+        }),
+        @actrun.new_run_step(
+          "verify",
+          "printf '%s|%s' \"${{ steps.restore_cache.outputs.cache-hit }}\" \"$(cat cache-dir/value.txt)\"",
+          shell=Some("bash"),
+        ),
+      ],
+      needs=["save"],
+      defaults=@actrun.new_run_defaults(shell=Some("bash")),
+    ),
+  ])
+
+  let lowered = @actrun.lower_push_workflow(workflow)
+  @debug.debug_inspect(lowered.errors, content="[]")
+
+  let report = @actrun.execute_lowered_native(lowered, workspace_root=workspace)
+  @debug.debug_inspect(report.ok, content="true")
+
+  let cache = expect_task_report(report, "save/cache")
+  @debug.debug_inspect(
+    cache.status,
+    content=(
+      #|"success"
+    ),
+  )
+  // the key was saved as expr-ocean-ci: the restore by that literal key is an exact hit
+  let verify = expect_task_report(report, "restore/verify")
+  @debug.debug_inspect(
+    verify.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"true|ocean"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
 async test "executor: builtin cache action auto-saves across job container jobs" {
   let workspace = prepare_workspace("executor-builtin-cache-container")
   test_support_remove_tree(executor_test_cache_store_root(workspace))

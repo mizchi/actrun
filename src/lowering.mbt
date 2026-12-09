@@ -1979,11 +1979,13 @@ fn action_input_env(
 ) -> Map[String, String] {
   let env : Map[String, String] = Map([])
   for key, value in merge_env(defaults, overrides) {
+    // A step's own `with:` value is kept as written: its ${{ }} expressions
+    // are substituted when the step runs (resolve_plan_env), as for env:
     // Resolve unresolved ${{ }} expressions in action.yml defaults
     // github.token is resolved later in executor; keep it as-is
     // Boolean-like expressions (== comparisons) default to "false"
     // Other unresolved expressions default to empty string
-    let resolved_value = if value.contains("${{") {
+    let resolved_value = if value.contains("${{") && !overrides.contains(key) {
       if value.contains("github.token") {
         value
       } else if value.contains("==") {
