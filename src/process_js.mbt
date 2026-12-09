@@ -191,50 +191,71 @@ async fn exec_rename_replace(src : String, dst : String) -> Bool {
 }
 
 ///|
-/// Take the lock file at `path` if no one holds it: create it exclusively,
-/// with this process's id, host and a token of its own, and give the token
-/// ("" when it is held). A lock file whose holder is gone (a process of this
-/// host that no longer runs, or a file a minute old, as a lock is held for a
-/// few renames) is taken away first. That is done by a rename to a name of
-/// this process's own, and if what was renamed is not the file that was judged
-/// stale (another process took the lock meanwhile), it is linked back, which
-/// does not replace a lock file made since.
+/// Take the lock file at `path` if no one holds it, and give the token it
+/// holds ("" when another process holds it). The file names this process (id
+/// and host) and a random token, and is created whole: written to a file of
+/// this process's own and hard-linked into place, which fails when the lock
+/// file exists.
+///
+/// A lock file whose holder is gone is taken away first. A holder of this host
+/// is gone when its process no longer runs; one that runs keeps its lock
+/// however long it holds it. A holder of another host cannot be asked, so its
+/// file is taken for abandoned once it is a minute old. Of the processes that
+/// find a lock file abandoned, only the one that creates the claim named after
+/// its token removes it, after reading it again: no other process removes a
+/// file that holds that token, so it is still the abandoned file when removed.
+/// A claim whose claimer is gone is taken away the same way.
 #cfg(target="js")
 extern "js" fn js_try_lock_ffi(path : String) -> String =
   #| function(path) {
   #|   var fs = require('fs');
   #|   var os = require('os');
-  #|   var token = process.pid + ' ' + os.hostname() + ' ' + Date.now() + ' ' + Math.random();
-  #|   function create() {
+  #|   var crypto = require('crypto');
+  #|   var host = os.hostname();
+  #|   var token = process.pid + ' ' + host + ' ' + Date.now() + ' ' + crypto.randomBytes(8).toString('hex');
+  #|   function read(file) {
+  #|     try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+  #|   }
+  #|   function createWith(file, content) {
+  #|     var tmp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
   #|     try {
-  #|       var fd = fs.openSync(path, 'wx');
-  #|       try { fs.writeSync(fd, token); } finally { fs.closeSync(fd); }
-  #|       return true;
+  #|       fs.writeFileSync(tmp, content);
+  #|       try {
+  #|         fs.linkSync(tmp, file);
+  #|         return true;
+  #|       } catch (e) {
+  #|         if (e.code === 'EEXIST') return false;
+  #|         // a filesystem without hard links: create the file in place
+  #|         try { fs.writeFileSync(file, content, { flag: 'wx' }); return true; } catch (e2) { return false; }
+  #|       }
   #|     } catch (e) {
   #|       return false;
+  #|     } finally {
+  #|       try { fs.unlinkSync(tmp); } catch (e) {}
   #|     }
   #|   }
-  #|   if (create()) return token;
-  #|   var seen;
-  #|   try { seen = fs.readFileSync(path, 'utf8'); } catch (e) { return create() ? token : ''; }
-  #|   var parts = seen.split(' ');
-  #|   var stale = false;
-  #|   if (parts.length === 4 && parts[1] === os.hostname()) {
-  #|     try { process.kill(parseInt(parts[0], 10), 0); } catch (e) { stale = e.code === 'ESRCH'; }
+  #|   function gone(file, content) {
+  #|     var parts = content.split(' ');
+  #|     if (parts.length === 4 && parts[1] === host) {
+  #|       try { process.kill(parseInt(parts[0], 10), 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+  #|     }
+  #|     try { return Date.now() - fs.statSync(file).mtimeMs > 60000; } catch (e) { return false; }
   #|   }
-  #|   if (!stale) {
-  #|     try { stale = Date.now() - fs.statSync(path).mtimeMs > 60000; } catch (e) { return ''; }
+  #|   function takeAway(file, content, depth) {
+  #|     var claim = file + '.taking-' + crypto.createHash('sha256').update(content).digest('hex').slice(0, 24);
+  #|     if (createWith(claim, token)) {
+  #|       if (read(file) === content) { try { fs.unlinkSync(file); } catch (e) {} }
+  #|       try { fs.unlinkSync(claim); } catch (e) {}
+  #|       return;
+  #|     }
+  #|     var claimer = read(claim);
+  #|     if (depth < 3 && claimer !== null && gone(claim, claimer)) takeAway(claim, claimer, depth + 1);
   #|   }
-  #|   if (!stale) return '';
-  #|   var aside = path + '.stale-' + process.pid + '-' + Math.random();
-  #|   try { fs.renameSync(path, aside); } catch (e) { return ''; }
-  #|   var moved = null;
-  #|   try { moved = fs.readFileSync(aside, 'utf8'); } catch (e) {}
-  #|   if (moved !== seen) {
-  #|     try { fs.linkSync(aside, path); } catch (e) {}
-  #|   }
-  #|   try { fs.unlinkSync(aside); } catch (e) {}
-  #|   return create() ? token : '';
+  #|   if (createWith(path, token)) return token;
+  #|   var seen = read(path);
+  #|   if (seen !== null && !gone(path, seen)) return '';
+  #|   if (seen !== null) takeAway(path, seen, 0);
+  #|   return createWith(path, token) ? token : '';
   #| }
 
 ///|
@@ -252,7 +273,9 @@ extern "js" fn js_unlock_ffi(path : String, token : String) -> Unit =
 /// flock on `path`, and give what it gives, or None when the lock cannot be had
 /// within about 30 seconds. Node has no file locks, so the lock here is a file
 /// created exclusively beside `path` (`path` + ".node"), which a process takes
-/// away when its holder is gone. The two builds do not lock each other out.
+/// away when its holder is gone (see `js_try_lock_ffi`). A holder that is gone
+/// but whose process id now names another running process is taken to hold
+/// it, and the saves that wait fail. The two builds do not lock each other out.
 #cfg(target="js")
 async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {
   let lock_path = path + ".node"
