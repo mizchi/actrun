@@ -74,3 +74,13 @@ async fn exec_ensure_dir_shared(path : String) -> Bool {
   }
   true
 }
+
+///|
+/// Rename a file over another, atomically: a reader of `dst` sees the old file
+/// or the new one, never a part of either.
+async fn exec_rename_replace(src : String, dst : String) -> Bool {
+  @afs.rename(src, dst, replace=true) catch {
+    _ => return false
+  }
+  true
+}

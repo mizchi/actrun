@@ -168,3 +168,24 @@ extern "js" fn js_ensure_dir_shared_ffi(path : String) -> Bool =
 async fn exec_ensure_dir_shared(path : String) -> Bool {
   js_ensure_dir_shared_ffi(path)
 }
+
+///|
+#cfg(target="js")
+extern "js" fn js_rename_replace_ffi(src : String, dst : String) -> Bool =
+  #| function(src, dst) {
+  #|   var fs = require('fs');
+  #|   try {
+  #|     fs.renameSync(src, dst);
+  #|     return true;
+  #|   } catch (e) {
+  #|     return false;
+  #|   }
+  #| }
+
+///|
+/// Rename a file over another, atomically: a reader of `dst` sees the old file
+/// or the new one, never a part of either.
+#cfg(target="js")
+async fn exec_rename_replace(src : String, dst : String) -> Bool {
+  js_rename_replace_ffi(src, dst)
+}

@@ -116,13 +116,19 @@ test "resolve_cache_restore_lookup: a save in progress is not an entry" {
   let store = cache_store_root(scope)
   ignore(exec_remove_tree(store))
   ignore(ensure_exec_dir_recursive(store))
-  ignore(cache_wbtest_staging(store, "deps-v1-1", "deps-v1", "ocean"))
+  let staging = cache_wbtest_staging(
+    cache_base_root(),
+    "wbtest-deps-v1-1",
+    "deps-v1",
+    "ocean",
+  )
   let found = match resolve_cache_restore_lookup(scope, "deps-v2", "deps-") {
     Exact(key) => "exact " + key
     Partial(key) => "partial " + key
     Miss => "miss"
     Err(message) => "error " + message
   }
+  ignore(exec_remove_tree(staging))
   @debug.debug_inspect(
     found,
     content=(
@@ -142,4 +148,80 @@ async test "exec_create_dir_exclusive: only the first creation of a path succeed
   let second = exec_create_dir_exclusive(path)
   ignore(exec_remove_tree(root))
   @debug.debug_inspect((first, second), content="(true, false)")
+}
+
+///|
+#cfg(target="native")
+async test "set_aside_stale_cache_entry: an entry is put back, a stale directory removed" {
+  let root = absolute_exec_path("_build/test-workspaces/cache-aside-wbtest")
+  ignore(exec_remove_tree(root))
+  ignore(ensure_exec_dir_recursive(root))
+  // an entry that another save published after this one found a stale directory
+  let entry = cache_wbtest_staging(root, "k1", "k1", "ocean")
+  set_aside_stale_cache_entry(entry, root + "/k1-aside")
+  let stale = root + "/k2"
+  ignore(ensure_exec_dir_recursive(stale))
+  ignore(write_exec_text(stale + "/partial.txt", "x"))
+  set_aside_stale_cache_entry(stale, root + "/k2-aside")
+  @debug.debug_inspect(
+    (
+      read_exec_text(entry + "/value.txt"),
+      @xfs.path_exists(root + "/k1-aside"),
+      @xfs.path_exists(stale),
+      @xfs.path_exists(root + "/k2-aside"),
+    ),
+    content=(
+      #|(Some("ocean"), false, false, false)
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
+
+///|
+test "cache_scope_key: a name longer than 200 bytes is a digest of the path" {
+  let deep = "/tmp/" + "_".repeat(100)
+  let key = cache_scope_key(deep)
+  let other = cache_scope_key(deep + "x")
+  @debug.debug_inspect(
+    (
+      key.has_prefix("_h"),
+      key.length(),
+      key == other,
+      cache_scope_key(deep + "/.") == key,
+      cache_scope_key("/tmp/a"),
+    ),
+    content=(
+      #|(true, 66, false, true, "__tmp__a")
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
+async test "write_cache_metadata: counts saves in the store's sequence, replaced whole" {
+  let scope = absolute_exec_path("_build/test-workspaces/cache-sequence-wbtest")
+  let store = cache_store_root(scope)
+  ignore(exec_remove_tree(store))
+  ignore(ensure_exec_dir_recursive(store))
+  let root = absolute_exec_path("_build/test-workspaces/cache-sequence-staging")
+  ignore(exec_remove_tree(root))
+  ignore(ensure_exec_dir_recursive(root + "/a"))
+  ignore(ensure_exec_dir_recursive(root + "/b"))
+  let wrote_a = write_cache_metadata(scope, "k-a", root + "/a")
+  let wrote_b = write_cache_metadata(scope, "k-b", root + "/b")
+  @debug.debug_inspect(
+    (
+      wrote_a,
+      wrote_b,
+      read_exec_text(cache_sequence_path(scope)),
+      read_exec_text(cache_sequence_metadata_path(root + "/a")),
+      read_exec_text(cache_sequence_metadata_path(root + "/b")),
+      @xfs.path_exists(root + "/b/__actrun_sequence.next"),
+    ),
+    content=(
+      #|(true, true, Some("2"), Some("1"), Some("2"), false)
+    ),
+  )
+  ignore(exec_remove_tree(root))
+  ignore(exec_remove_tree(store))
 }

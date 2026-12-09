@@ -1854,7 +1854,7 @@ fn collect_run_caches(scope_root : String) -> Array[RunCacheRecord] {
   }
   let caches : Array[RunCacheRecord] = []
   for entry in sorted_dir_entries(store_root) {
-    if entry == "__actrun_sequence.txt" || @ar.is_cache_staging_entry(entry) {
+    if entry == "__actrun_sequence.txt" {
       continue
     }
     let cache_root = join_path(store_root, entry)
@@ -6350,11 +6350,12 @@ fn collect_cache_list_records(
   let caches : Array[CacheListRecord] = []
   for workspace_key in sorted_dir_entries(cache_root_base) {
     let workspace_root = join_path(cache_root_base, workspace_key)
-    if !run_store_is_dir(workspace_root) {
+    if !run_store_is_dir(workspace_root) ||
+      @ar.is_cache_staging_dir(workspace_key) {
       continue
     }
     for entry in sorted_dir_entries(workspace_root) {
-      if entry == "__actrun_sequence.txt" || @ar.is_cache_staging_entry(entry) {
+      if entry == "__actrun_sequence.txt" {
         continue
       }
       let cache_root = join_path(workspace_root, entry)
@@ -6478,7 +6479,8 @@ fn prune_empty_workspace_cache_dirs(cache_root_base : String) -> Unit {
   }
   for workspace_key in sorted_dir_entries(cache_root_base) {
     let workspace_dir = join_path(cache_root_base, workspace_key)
-    if !run_store_is_dir(workspace_dir) {
+    if !run_store_is_dir(workspace_dir) ||
+      @ar.is_cache_staging_dir(workspace_key) {
       continue
     }
     let entries = sorted_dir_entries(workspace_dir)

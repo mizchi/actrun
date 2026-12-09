@@ -199,19 +199,14 @@ fn e2e_prepare_copied_dir(
 }
 
 ///|
-/// The cache store's directory name for a scope (`cache_scope_key` in actrun):
-/// `/` as `__`, and `_` and `:` escaped as `_5f` and `_3a`.
-fn e2e_cache_scope_key(path : String) -> String {
-  let key = StringBuilder()
-  for ch in path {
-    match ch {
-      '/' => key.write_string("__")
-      '_' => key.write_string("_5f")
-      ':' => key.write_string("_3a")
-      _ => key.write_char(ch)
-    }
-  }
-  key.to_string()
+/// The one scope's store in a cache root (the saves' staging directory aside),
+/// as actrun named it.
+fn e2e_single_cache_scope(cache_root : String, context : String) -> String {
+  let scopes = e2e_read_dir(cache_root).filter(name => {
+    name != "__actrun_staging"
+  })
+  e2e_expect_eq(scopes.length().to_string(), "1", context + " cache scopes")
+  e2e_join_path(cache_root, scopes[0])
 }
 
 ///|
@@ -1234,9 +1229,8 @@ async fn run_store_basic() -> Unit {
   e2e_expect_eq(
     e2e_read_text(
       e2e_join_path(
-        cache_root,
-        e2e_cache_scope_key(e2e_absolute_path(workspace)) +
-        "/run-store-basic-key/artifacts/result.txt",
+        e2e_single_cache_scope(cache_root, scenario),
+        "run-store-basic-key/artifacts/result.txt",
       ),
     ),
     "push|mizchi/actrun",

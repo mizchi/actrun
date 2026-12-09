@@ -51,7 +51,7 @@ pub fn find_workflow_step_report(WorkflowRunReport, String) -> WorkflowStepRepor
 
 pub fn inspect_wasm_module(Bytes) -> WasmModuleInfo
 
-pub fn is_cache_staging_entry(String) -> Bool
+pub fn is_cache_staging_dir(String) -> Bool
 
 pub fn lower_push_workflow(WorkflowSpec) -> LoweringResult
 

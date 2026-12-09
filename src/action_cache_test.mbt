@@ -119,6 +119,28 @@ async test "executor: saving a key that is already cached keeps the saved entry"
 
 ///|
 #cfg(target="native")
+async test "executor: a cache key named like the staging directory is saved and restored" {
+  let workspace = prepare_workspace("executor-cache-staging-key")
+  test_support_remove_tree(executor_test_cache_store_root(workspace))
+  let saved = cache_test_run(
+    [cache_test_save_job("ocean", "__actrun_staging")],
+    workspace,
+  )
+  let restored = cache_test_run(
+    [cache_test_restore_job("__actrun_staging")],
+    workspace,
+  )
+  @debug.debug_inspect(saved.ok, content="true")
+  @debug.debug_inspect(
+    cache_test_verified(restored),
+    content=(
+      #|"true|ocean"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
 async test "executor: a cache save that fails leaves no entry to restore" {
   let workspace = prepare_workspace("executor-cache-failed-save")
   ensure_dir("_build/test-workspaces/executor-cache-failed-save-outside")

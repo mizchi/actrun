@@ -16,6 +16,8 @@ fn cache_scope_root(workspace_root : String, cache_scope : String) -> String {
 /// path with `/` written as `__`, as in the other stores, and `_` and `:` as
 /// `_5f` and `_3a`, so that two scopes never share a directory (`/a/b` and
 /// `/a__b` would). A path without `_` or `:` keeps the name it had before.
+/// A name longer than 200 bytes (a file name has at most 255) is `_h` and the
+/// SHA-256 of the path instead; the others start with `__`.
 pub fn cache_scope_key(scope_root : String) -> String {
   let path = normalize_exec_path(
     absolute_exec_path(resolve_task_cwd(scope_root, "")),
@@ -29,33 +31,41 @@ pub fn cache_scope_key(scope_root : String) -> String {
       _ => key.write_char(ch)
     }
   }
-  key.to_string()
+  let name = key.to_string()
+  if @utf8.encode(name).length() <= 200 {
+    return name
+  }
+  "_h" + @crypto.bytes_to_hex_string(@crypto.sha256(@utf8.encode(path)))
 }
 
 ///|
-/// A save copies its entry into a directory of its own under this directory of
-/// the scope's store, and renames it to the entry when it is complete. Saves in
-/// progress live there, not beside the entries, so a lookup that lists the
-/// store sees an entry appear only when it is published.
+/// Saves copy their entry into a directory of their own under this directory
+/// of the cache root, and rename it to the entry when it is complete. It is
+/// beside the scopes' stores, not in one, so that no cache key names it, and no
+/// scope does either (`cache_scope_key` writes `_` as `_5f`).
 fn cache_staging_dir_name() -> String {
   "__actrun_staging"
 }
 
 ///|
-/// Whether a name in a scope's cache store is the directory of saves in
-/// progress (and of ones that were cut off), not an entry.
-pub fn is_cache_staging_entry(name : String) -> Bool {
+/// Whether a name in the cache root is the directory of saves in progress (and
+/// of ones that were cut off), not a scope's store.
+pub fn is_cache_staging_dir(name : String) -> Bool {
   name == cache_staging_dir_name()
 }
 
 ///|
-fn cache_store_root(scope_root : String) -> String {
+fn cache_base_root() -> String {
   let configured = @env.get_env_var("ACTRUN_CACHE_ROOT").unwrap_or(
     "_build/actrun/cache",
   )
   ignore(ensure_exec_dir_recursive(configured))
-  let workspace_key = cache_scope_key(scope_root)
-  let root = absolute_exec_path(configured + "/" + workspace_key)
+  absolute_exec_path(configured)
+}
+
+///|
+fn cache_store_root(scope_root : String) -> String {
+  let root = cache_base_root() + "/" + cache_scope_key(scope_root)
   ignore(ensure_exec_dir_recursive(root))
   root
 }
@@ -98,19 +108,22 @@ fn read_exec_int(path : String) -> Int32? {
 }
 
 ///|
-fn write_cache_metadata(
+/// Write a save's key and sequence into its staging directory, and count the
+/// save in the store's sequence.
+async fn write_cache_metadata(
   scope_root : String,
   key : String,
   cache_root : String,
 ) -> Bool {
-  let next_sequence = read_exec_int(cache_sequence_path(scope_root)).unwrap_or(
-      0,
-    ) +
-    1
-  if !write_exec_text(
-      cache_sequence_path(scope_root),
-      next_sequence.to_string(),
-    ) {
+  let sequence_path = cache_sequence_path(scope_root)
+  let next_sequence = read_exec_int(sequence_path).unwrap_or(0) + 1
+  // Replace the store's sequence whole, by a rename from this save's own
+  // directory: a save that reads it meanwhile sees the old value or the new
+  // one, never a file cut short (read as 0, which would start the count over
+  // and rank the new entry below the old ones).
+  let next_path = cache_root + "/__actrun_sequence.next"
+  if !write_exec_text(next_path, next_sequence.to_string()) ||
+    !exec_rename_replace(next_path, sequence_path) {
     return false
   }
   if !write_exec_text(cache_key_metadata_path(cache_root), key) {
@@ -186,7 +199,7 @@ fn resolve_cache_restore_lookup(
     let mut selected_key = ""
     let mut selected_sequence = -1
     for entry in entries {
-      if entry == "__actrun_sequence.txt" || is_cache_staging_entry(entry) {
+      if entry == "__actrun_sequence.txt" {
         continue
       }
       let entry_root = store_root + "/" + entry
@@ -252,18 +265,40 @@ fn normalize_cache_paths(paths : Array[String]) -> Array[String] {
 }
 
 ///|
+/// Take away a directory without a key file at an entry's place: one that an
+/// older actrun left behind from a failed save. It is renamed to `aside` first,
+/// so of several saves only one takes it; if what was taken is an entry after
+/// all (another save published it after this one looked), it is put back.
+async fn set_aside_stale_cache_entry(
+  cache_root : String,
+  aside : String,
+) -> Unit {
+  if !exec_rename_no_replace(cache_root, aside) {
+    return
+  }
+  if cache_entry_complete(aside) && exec_rename_no_replace(aside, cache_root) {
+    return
+  }
+  // stale, or an entry that a third save has replaced at its place meanwhile
+  ignore(exec_remove_tree(aside))
+}
+
+///|
 /// Publish a save's staging directory as the cache entry, unless the entry is
 /// already there: the rename does not replace it, so of two saves of one key
 /// the first to finish is kept, and an entry is never seen half-written.
 /// The staging directory is removed when it is not published.
 async fn publish_cache_entry(staging : String, cache_root : String) -> Bool {
-  // a directory without a key file is not an entry: one that an older actrun
-  // left behind from a failed save
-  if @xfs.path_exists(cache_root) && !cache_entry_complete(cache_root) {
-    ignore(exec_remove_tree(cache_root))
-  }
-  if exec_rename_no_replace(staging, cache_root) {
-    return true
+  for _ in 0..<3 {
+    if exec_rename_no_replace(staging, cache_root) {
+      return true
+    }
+    if cache_entry_complete(cache_root) {
+      break
+    }
+    if @xfs.path_exists(cache_root) {
+      set_aside_stale_cache_entry(cache_root, staging + "-aside")
+    }
   }
   ignore(exec_remove_tree(staging))
   cache_entry_complete(cache_root)
@@ -299,9 +334,7 @@ async fn execute_save_cache_native(
   // Copy into a staging directory of this save's own, then publish it whole.
   // The directory is created exclusively, so concurrent saves (other runs of
   // the same job included) never share one.
-  let staging_root = cache_store_root(scope_root) +
-    "/" +
-    cache_staging_dir_name()
+  let staging_root = cache_base_root() + "/" + cache_staging_dir_name()
   let staging_base = staging_root +
     "/" +
     @env.now().to_string() +
