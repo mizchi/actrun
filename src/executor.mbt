@@ -1607,8 +1607,15 @@ fn resolve_plan_env(
     for key, value in action_env {
       next[key] = value
     }
+    // Each pass substitutes plan.env again against the last context, so once
+    // a pass changes nothing the later ones would not either (and would
+    // re-run hashFiles() and the like)
+    let settled = next == context
     context = next
     pass += 1
+    if settled {
+      break
+    }
   }
   context
 }
