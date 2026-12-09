@@ -133,8 +133,9 @@ fn read_exec_int(path : String) -> Int32? {
 }
 
 ///|
-/// Run `f` holding the scope's lock, which saves to the scope take to count
-/// themselves and to publish their entries; None when it cannot be had.
+/// Run `f` holding the scope's lock, which saves to the scope, of the native
+/// and the Node build alike, take to count themselves and to publish their
+/// entries (see exclusive_lock.mbt); None when it cannot be had.
 async fn[T] with_cache_scope_lock(
   scope_root : String,
   f : async () -> T?,
@@ -325,10 +326,9 @@ fn normalize_cache_paths(paths : Array[String]) -> Array[String] {
 /// older actrun left behind from a failed save. Saves publish under the scope's
 /// lock, so no other save publishes an entry there meanwhile. A writer that
 /// does not take that lock still could (an older actrun, which writes entries
-/// in place, or a save of the other build: the native and JS locks do not
-/// exclude each other), so the directory is renamed to `aside` first, and put
-/// back if it turns out to be a complete entry. Gives whether it was left at
-/// `aside`, for the caller to remove.
+/// in place), so the directory is renamed to `aside` first, and put back if it
+/// turns out to be a complete entry. Gives whether it was left at `aside`, for
+/// the caller to remove.
 async fn set_aside_stale_cache_entry(
   cache_root : String,
   aside : String,

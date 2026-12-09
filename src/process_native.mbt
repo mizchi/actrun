@@ -86,25 +86,57 @@ async fn exec_rename_replace(src : String, dst : String) -> Bool {
 }
 
 ///|
-/// Run `f` while holding an exclusive lock on the file at `path` (made when
-/// missing), and give what it gives, or None when the lock cannot be had within
-/// about 30 seconds. The lock is the OS's advisory lock (flock), which other
-/// processes and the other jobs of this process alike wait for, and which is
-/// let go when the file is closed, also by a process that dies, so it is never
-/// left held. It is polled rather than waited for in a worker thread, so saves
-/// that wait for it do not take up the threads that the save holding it needs
-/// to finish.
-async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {
-  let file = @afs.open(path, mode=ReadWrite, create_mode=OpenOrCreate) catch {
-    _ => return None
+/// What the lock file of exclusive_lock.mbt needs from the OS (see
+/// exclusive_lock_native.c); process_js.mbt makes the same calls in Node.
+extern "C" fn exec_lock_process_gone_ffi(pid : Int32) -> Int32 = "actrun_lock_process_gone"
+
+///|
+extern "C" fn exec_lock_pid_ffi() -> Int32 = "actrun_lock_pid"
+
+///|
+#borrow(src, dst)
+extern "C" fn exec_lock_link_ffi(src : Bytes, dst : Bytes) -> Int32 = "actrun_lock_link"
+
+///|
+extern "C" fn exec_lock_hostname_ffi() -> Bytes = "actrun_lock_hostname"
+
+///|
+extern "C" fn exec_lock_random_ffi() -> UInt64 = "actrun_lock_random"
+
+///|
+/// True when no process has the id `pid` on this host.
+fn exec_lock_process_gone(pid : Int32) -> Bool {
+  exec_lock_process_gone_ffi(pid) == 1
+}
+
+///|
+fn exec_lock_pid() -> Int32 {
+  exec_lock_pid_ffi()
+}
+
+///|
+fn exec_lock_host() -> String {
+  @utf8.decode_lossy(exec_lock_hostname_ffi())
+}
+
+///|
+fn exec_lock_random_hex() -> String {
+  exec_lock_random_ffi().to_string(radix=16)
+}
+
+///|
+fn exec_c_path(path : String) -> Bytes {
+  let encoded = @utf8.encode(path)
+  let out = FixedArray::make(encoded.length() + 1, b'\x00')
+  for i in 0..<encoded.length() {
+    out[i] = encoded[i]
   }
-  defer file.close()
-  for _ in 0..<3000 {
-    let locked = file.try_lock(Exclusive) catch { _ => return None }
-    if locked {
-      return f()
-    }
-    @async.sleep(10)
-  }
-  None
+  Bytes::from_array(out)
+}
+
+///|
+/// Make `dst` a hard link to `src`: 0 when made, 1 when `dst` exists, 2 when
+/// it cannot be made otherwise (as on a filesystem without hard links).
+fn exec_lock_link(src : String, dst : String) -> Int32 {
+  exec_lock_link_ffi(exec_c_path(src), exec_c_path(dst))
 }

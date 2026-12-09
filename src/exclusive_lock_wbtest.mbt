@@ -1,0 +1,161 @@
+///|
+fn exclusive_lock_wbtest_root(name : String) -> String {
+  let root = absolute_exec_path("_build/test-workspaces/" + name)
+  ignore(exec_remove_tree(root))
+  ignore(ensure_exec_dir_recursive(root))
+  root
+}
+
+///|
+/// The id of a process of this host that has exited, and been waited for.
+async fn exclusive_lock_wbtest_dead_pid() -> Int32 {
+  let pid = @process.spawn_orphan("true", [])
+  ignore(@process.wait_pid(pid))
+  pid
+}
+
+///|
+async fn exclusive_lock_wbtest_make_old(path : String) -> Unit {
+  ignore(@process.run("touch", ["-t", "202001010000", path]))
+}
+
+///|
+async test "exclusive_lock_try: a holder that runs keeps the lock, one that is gone loses it" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-holders")
+  let lock = root + "/lock"
+  let host = exec_lock_host()
+  let dead = exclusive_lock_wbtest_dead_pid()
+  let results : Array[(String, Bool, Bool)] = []
+  async fn attempt(name : String, content : String, old : Bool) -> Unit {
+    ignore(write_exec_text(lock, content))
+    if old {
+      exclusive_lock_wbtest_make_old(lock)
+    }
+    let taken = exclusive_lock_try(lock)
+    let holds = taken is Some(token) && read_exec_text(lock) == Some(token)
+    if taken is Some(token) {
+      exclusive_lock_release(lock, token)
+    }
+    results.push((name, taken is Some(_), holds))
+    exclusive_lock_remove(lock)
+  }
+  attempt("running here, old", "\{exec_lock_pid()} \{host} 0 a-1", true)
+  attempt("gone here", "\{dead} \{host} 0 b-1", false)
+  attempt("elsewhere, fresh", "1 actrun-other.invalid 0 c-1", false)
+  attempt("elsewhere, old", "1 actrun-other.invalid 0 d-1", true)
+  attempt("no holder, fresh", "", false)
+  attempt("no holder, old", "", true)
+  // a lock that is let go is removed, and is free for the next one
+  let first = exclusive_lock_try(lock)
+  let second = exclusive_lock_try(lock)
+  if first is Some(token) {
+    exclusive_lock_release(lock, token)
+  }
+  let third = exclusive_lock_try(lock)
+  if third is Some(token) {
+    exclusive_lock_release(lock, token)
+  }
+  @debug.debug_inspect(
+    (
+      results,
+      first is Some(_),
+      second is Some(_),
+      third is Some(_),
+      read_dir_entries_for_wbtest(root),
+    ),
+    content=(
+      #|(
+      #|  [
+      #|    ("running here, old", false, false),
+      #|    ("gone here", true, true),
+      #|    ("elsewhere, fresh", false, false),
+      #|    ("elsewhere, old", true, true),
+      #|    ("no holder, fresh", false, false),
+      #|    ("no holder, old", true, true),
+      #|  ],
+      #|  true,
+      #|  false,
+      #|  true,
+      #|  [],
+      #|)
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
+
+///|
+async test "exclusive_lock_try: an abandoned lock is taken away once, through its claim" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-claims")
+  let lock = root + "/lock"
+  let host = exec_lock_host()
+  let dead = exclusive_lock_wbtest_dead_pid()
+  let abandoned = "\{dead} \{host} 0 e-1"
+  let digest = @crypto.bytes_to_hex_string(
+    @crypto.sha256(@utf8.encode(abandoned)),
+  )
+  let claim = lock + ".taking-" + digest.exact_view(start=0, end=24).to_owned()
+  // a process of this host that runs is taking the abandoned lock away: it is
+  // left to it
+  ignore(write_exec_text(lock, abandoned))
+  ignore(write_exec_text(claim, "\{exec_lock_pid()} \{host} 0 f-1"))
+  let while_claimed = exclusive_lock_try(lock)
+  let left = (read_exec_text(lock), @xfs.path_exists(claim))
+  // its claimer is gone too: the claim is taken away, then the lock
+  ignore(write_exec_text(claim, "\{dead} \{host} 0 g-1"))
+  let taken = exclusive_lock_try(lock)
+  let holds = taken is Some(token) && read_exec_text(lock) == Some(token)
+  let entries = read_dir_entries_for_wbtest(root)
+  if taken is Some(token) {
+    exclusive_lock_release(lock, token)
+  }
+  @debug.debug_inspect(
+    (while_claimed, left == (Some(abandoned), true), holds, entries),
+    content=(
+      #|(None, true, true, ["lock"])
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
+
+///|
+async test "exec_with_exclusive_lock: waits for another process's lock, and takes one it left" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-processes")
+  let lock = root + "/lock"
+  let marker = root + "/released"
+  let host = exec_lock_host()
+  // another process takes the lock as both builds do, holds it a while, notes
+  // that it lets go, and lets go
+  let script =
+    #|printf '%s %s 0 h-1' "$$" "$1" > "$2.own" && ln "$2.own" "$2" && rm "$2.own" &&
+    #|sleep 0.3 && printf done > "$3" && rm "$2"
+  let holder = @process.spawn_orphan("sh", [
+    "-c", script, "sh", host, lock, marker,
+  ])
+  for _ in 0..<500 {
+    if @xfs.path_exists(lock) || @xfs.path_exists(marker) {
+      break
+    }
+    @async.sleep(10)
+  }
+  let held_by_other = read_exec_text(lock).map(content => {
+    content.has_prefix(holder.to_string() + " ")
+  })
+  let waited = exec_with_exclusive_lock(lock, () => Some(read_exec_text(marker)))
+  ignore(@process.wait_pid(holder))
+  // another process takes the lock and exits holding it
+  let script =
+    #|printf '%s %s 0 i-1' "$$" "$1" > "$2.own" && ln "$2.own" "$2" && rm "$2.own"
+  let leaver = @process.spawn_orphan("sh", ["-c", script, "sh", host, lock])
+  ignore(@process.wait_pid(leaver))
+  let left = read_exec_text(lock).map(content => {
+    content.has_prefix(leaver.to_string() + " ")
+  })
+  let after_leaver = exec_with_exclusive_lock(lock, () => Some("ran"))
+  @debug.debug_inspect(
+    (held_by_other, waited, left, after_leaver, @xfs.path_exists(lock)),
+    content=(
+      #|(Some(true), Some(Some("done")), Some(true), Some("ran"), false)
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
