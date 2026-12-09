@@ -1500,7 +1500,7 @@ fn cache_store_root_for_run(workspace_root : String) -> String {
   let base = @env.get_env_var("ACTRUN_CACHE_ROOT").unwrap_or(
     "_build/actrun/cache",
   )
-  absolute_run_store_path(base + "/" + run_store_workspace_key(workspace_root))
+  absolute_run_store_path(base + "/" + @ar.cache_scope_key(workspace_root))
 }
 
 ///|
@@ -1843,8 +1843,8 @@ fn read_cache_sequence(path : String) -> Int32? {
 }
 
 ///|
-fn collect_run_caches(workspace_root : String) -> Array[RunCacheRecord] {
-  let store_root = cache_store_root_for_run(workspace_root)
+fn collect_run_caches(scope_root : String) -> Array[RunCacheRecord] {
+  let store_root = cache_store_root_for_run(scope_root)
   if !@xfs.path_exists(store_root) {
     return []
   }
@@ -2348,6 +2348,7 @@ fn persist_run_record(
   report~ : @ar.WorkflowRunReport? = None,
   plan~ : @ar.ExecutionPlan? = None,
   flow_cache~ : FlowCacheRecord? = None,
+  cache_scope~ : String = "",
 ) -> String? {
   try {
     let (run_id, run_dir) = next_run_slot(run_root)
@@ -2369,7 +2370,14 @@ fn persist_run_record(
       _ => []
     }
     let artifacts = collect_run_artifacts(record.workspace_root, plan~, report~)
-    let caches = collect_run_caches(record.workspace_root)
+    // the caches of the run's scope (the repository's, in a workflow run)
+    let caches = collect_run_caches(
+      if cache_scope.length() > 0 {
+        cache_scope
+      } else {
+        record.workspace_root
+      },
+    )
     persist_run_artifact_files(run_dir, record.workspace_root, artifacts)
     persist_run_layout_files(run_dir, jobs, artifacts, caches)
     @xfs.write_string_to_file(
@@ -7648,6 +7656,15 @@ async fn handle_workflow_run_command(raw_options : CliOptions) -> Int32 {
     config.local_context,
     context_git_root,
   )
+  // Caches belong to the repository the run comes from, not to this run's
+  // workspace: a worktree/tmp workspace is new on every run.
+  let cache_scope = absolute_run_store_path(
+    match (options.repo_root, local_workspace) {
+      (Some(repo_root), _) => context_git_root.unwrap_or(repo_root)
+      (None, Some(workspace)) => workspace.source_root
+      (None, None) => source_root
+    },
+  )
   let mut repository = trigger_event.repository
   match options.repo_root {
     Some(_) => repository = trigger_event.repository
@@ -8160,6 +8177,7 @@ async fn handle_workflow_run_command(raw_options : CliOptions) -> Int32 {
     sandbox_mode=options.sandbox_mode,
     sandbox_writable=options.sandbox_writable,
     allow_destructive_checkout_clean=workspace_mode != "local",
+    cache_scope~,
   )
   let report = @ar.mask_report_secrets(raw_report, @ar.collect_secret_values())
   if report.issues.length() > 0 {
@@ -8200,6 +8218,7 @@ async fn handle_workflow_run_command(raw_options : CliOptions) -> Int32 {
     report=Some(report),
     plan=Some(lowered.plan),
     flow_cache=flow_cache_record,
+    cache_scope~,
   )
   let run_id = run_dir.unwrap_or("")
   print_report(workflow, report, run_id~)

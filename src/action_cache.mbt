@@ -1,20 +1,39 @@
 ///|
-fn cache_store_root(workspace_root : String) -> String {
+/// The directory that caches are kept under: the cache scope when one is given,
+/// else the workspace. `actrun workflow run` gives the repository the run comes
+/// from, so that runs in fresh worktree/tmp workspaces (`ws-<time>`) restore what
+/// earlier runs saved, as GitHub scopes caches by repository.
+fn cache_scope_root(workspace_root : String, cache_scope : String) -> String {
+  if cache_scope.length() > 0 {
+    cache_scope
+  } else {
+    workspace_root
+  }
+}
+
+///|
+/// The name of a scope's directory in the cache store.
+pub fn cache_scope_key(scope_root : String) -> String {
+  sanitize_task_id(
+    normalize_exec_path(absolute_exec_path(resolve_task_cwd(scope_root, ""))),
+  )
+}
+
+///|
+fn cache_store_root(scope_root : String) -> String {
   let configured = @env.get_env_var("ACTRUN_CACHE_ROOT").unwrap_or(
     "_build/actrun/cache",
   )
   ignore(ensure_exec_dir_recursive(configured))
-  let workspace_key = sanitize_task_id(
-    absolute_exec_path(resolve_task_cwd(workspace_root, "")),
-  )
+  let workspace_key = cache_scope_key(scope_root)
   let root = absolute_exec_path(configured + "/" + workspace_key)
   ignore(ensure_exec_dir_recursive(root))
   root
 }
 
 ///|
-fn cache_sequence_path(workspace_root : String) -> String {
-  cache_store_root(workspace_root) + "/__actrun_sequence.txt"
+fn cache_sequence_path(scope_root : String) -> String {
+  cache_store_root(scope_root) + "/__actrun_sequence.txt"
 }
 
 ///|
@@ -28,8 +47,8 @@ fn cache_sequence_metadata_path(cache_root : String) -> String {
 }
 
 ///|
-fn cache_store_path(workspace_root : String, key : String) -> String {
-  cache_store_root(workspace_root) + "/" + sanitize_task_id(key)
+fn cache_store_path(scope_root : String, key : String) -> String {
+  cache_store_root(scope_root) + "/" + sanitize_task_id(key)
 }
 
 ///|
@@ -51,16 +70,16 @@ fn read_exec_int(path : String) -> Int32? {
 
 ///|
 fn write_cache_metadata(
-  workspace_root : String,
+  scope_root : String,
   key : String,
   cache_root : String,
 ) -> Bool {
-  let next_sequence = read_exec_int(cache_sequence_path(workspace_root)).unwrap_or(
+  let next_sequence = read_exec_int(cache_sequence_path(scope_root)).unwrap_or(
       0,
     ) +
     1
   if !write_exec_text(
-      cache_sequence_path(workspace_root),
+      cache_sequence_path(scope_root),
       next_sequence.to_string(),
     ) {
     return false
@@ -83,6 +102,13 @@ fn read_cache_entry_key(cache_root : String) -> String? {
     })
   }
   None
+}
+
+///|
+/// An entry is complete once its key file is written, which a save does last:
+/// an entry that a save left behind half-written (or is still writing) is not a hit.
+fn cache_entry_complete(cache_root : String) -> Bool {
+  @xfs.path_exists(cache_key_metadata_path(cache_root))
 }
 
 ///|
@@ -113,15 +139,14 @@ priv enum CacheRestoreLookup {
 
 ///|
 fn resolve_cache_restore_lookup(
-  workspace_root : String,
+  scope_root : String,
   key : String,
   restore_keys_input : String,
 ) -> CacheRestoreLookup {
-  let exact_root = cache_store_path(workspace_root, key)
-  if @xfs.path_exists(exact_root) {
+  if cache_entry_complete(cache_store_path(scope_root, key)) {
     return Exact(key)
   }
-  let store_root = cache_store_root(workspace_root)
+  let store_root = cache_store_root(scope_root)
   let entries = try @xfs.read_dir(store_root) catch {
     _ => return Err("failed to inspect cache store")
   } noraise {
@@ -157,8 +182,10 @@ fn workspace_relative_store_path(
   workspace_root : String,
   resolved_path : String,
 ) -> String? {
-  let workspace_abs = absolute_exec_path(resolve_task_cwd(workspace_root, ""))
-  let resolved_abs = absolute_exec_path(resolved_path)
+  let workspace_abs = normalize_exec_path(
+    absolute_exec_path(resolve_task_cwd(workspace_root, "")),
+  )
+  let resolved_abs = normalize_exec_path(absolute_exec_path(resolved_path))
   if resolved_abs == workspace_abs {
     return Some("__root__")
   }
@@ -200,7 +227,9 @@ fn execute_save_cache_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
+  cache_scope~ : String = "",
 ) -> TaskRunReport {
+  let scope_root = cache_scope_root(workspace_root, cache_scope)
   let key = resolved_plan_env.get("INPUT_KEY").unwrap_or("")
   let path_input = resolved_plan_env.get("INPUT_PATH").unwrap_or("")
   if key.length() == 0 {
@@ -214,7 +243,13 @@ fn execute_save_cache_native(
       plan, workspace_root, "cache-save requires with.path",
     )
   }
-  let cache_root = cache_store_path(workspace_root, key)
+  let cache_root = cache_store_path(scope_root, key)
+  // Caches are shared by every run of the repository, and an entry never
+  // changes once saved (as on GitHub): keep it rather than rewrite it under a
+  // run that may be restoring it.
+  if cache_entry_complete(cache_root) {
+    return task_report_success(plan, workspace_root)
+  }
   if !exec_remove_tree(cache_root) {
     return task_report_failure(
       plan,
@@ -229,6 +264,11 @@ fn execute_save_cache_native(
       "failed to prepare cache store for '\{key}'",
     )
   }
+  // a save that fails leaves no entry behind
+  let fail = (message : String) => {
+    ignore(exec_remove_tree(cache_root))
+    task_report_failure(plan, workspace_root, message)
+  }
   let mut copied = false
   for input_path in cache_paths {
     let resolved_path = resolve_task_cwd(workspace_root, input_path)
@@ -237,35 +277,21 @@ fn execute_save_cache_native(
     }
     guard workspace_relative_store_path(workspace_root, resolved_path)
       is Some(relative_path) else {
-      return task_report_failure(
-        plan,
-        workspace_root,
+      return fail(
         "cache-save path '\{input_path}' must stay within the workspace",
       )
     }
     let target = cache_root + "/" + relative_path
     if !exec_copy_tree(resolved_path, target) {
-      return task_report_failure(
-        plan,
-        workspace_root,
-        "failed to save cache path '\{input_path}'",
-      )
+      return fail("failed to save cache path '\{input_path}'")
     }
     copied = true
   }
   if !copied {
-    return task_report_failure(
-      plan,
-      workspace_root,
-      "cache-save found no files for '\{path_input}'",
-    )
+    return fail("cache-save found no files for '\{path_input}'")
   }
-  if !write_cache_metadata(workspace_root, key, cache_root) {
-    return task_report_failure(
-      plan,
-      workspace_root,
-      "failed to write cache metadata for '\{key}'",
-    )
+  if !write_cache_metadata(scope_root, key, cache_root) {
+    return fail("failed to write cache metadata for '\{key}'")
   }
   task_report_success(plan, workspace_root)
 }
@@ -288,13 +314,12 @@ fn cache_input_result_failure(
 ///|
 fn restore_cache_store_native(
   workspace_root : String,
+  scope_root : String,
   key : String,
   restore_keys_input : String,
   lookup_only : Bool,
 ) -> CacheRestoreLookup {
-  let lookup = resolve_cache_restore_lookup(
-    workspace_root, key, restore_keys_input,
-  )
+  let lookup = resolve_cache_restore_lookup(scope_root, key, restore_keys_input)
   let matched_key = match lookup {
     Exact(found_key) => found_key
     Partial(found_key) => found_key
@@ -309,7 +334,7 @@ fn restore_cache_store_native(
       Err(message) => Err(message)
     }
   }
-  let cache_root = cache_store_path(workspace_root, matched_key)
+  let cache_root = cache_store_path(scope_root, matched_key)
   let entries = try @xfs.read_dir(cache_root) catch {
     _ => return Err("failed to inspect cache '\{matched_key}'")
   } noraise {
@@ -358,6 +383,7 @@ fn execute_restore_cache_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
+  cache_scope~ : String = "",
 ) -> TaskExecutionResult {
   let key = resolved_plan_env.get("INPUT_KEY").unwrap_or("")
   let restore_keys_input = resolved_plan_env
@@ -382,7 +408,11 @@ fn execute_restore_cache_native(
   }
   let cache_hit = match
     restore_cache_store_native(
-      workspace_root, key, restore_keys_input, lookup_only,
+      workspace_root,
+      cache_scope_root(workspace_root, cache_scope),
+      key,
+      restore_keys_input,
+      lookup_only,
     ) {
     Exact(_) => "true"
     Partial(_) => "false"
@@ -413,6 +443,7 @@ fn execute_cache_action_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
+  cache_scope~ : String = "",
 ) -> TaskExecutionResult {
   let key = resolved_plan_env.get("INPUT_KEY").unwrap_or("")
   let restore_keys_input = resolved_plan_env
@@ -436,7 +467,11 @@ fn execute_cache_action_native(
   }
   let cache_hit = match
     restore_cache_store_native(
-      workspace_root, key, restore_keys_input, lookup_only,
+      workspace_root,
+      cache_scope_root(workspace_root, cache_scope),
+      key,
+      restore_keys_input,
+      lookup_only,
     ) {
     Exact(_) => "true"
     Partial(_) => "false"
@@ -488,6 +523,7 @@ fn execute_cache_post_save_native(
   workspace_root : String,
   resolved_plan_env : Map[String, String],
   state : JobRuntimeState,
+  cache_scope~ : String = "",
 ) -> TaskRunReport {
   let saved_state = action_scope_state(state, plan.action_scope)
   let save_always = saved_state.get("CACHE_SAVE_ALWAYS").unwrap_or("") == "true"
@@ -512,6 +548,7 @@ fn execute_cache_post_save_native(
       "INPUT_KEY": key,
       "INPUT_PATH": path_input,
     }),
+    cache_scope~,
   )
 }
 
@@ -522,22 +559,42 @@ fn execute_cache_builtin_native(
   resolved_plan_env : Map[String, String],
   state : JobRuntimeState,
   action_kind : String,
+  cache_scope~ : String = "",
 ) -> TaskExecutionResult {
   if action_kind == "cache" {
-    return execute_cache_action_native(plan, workspace_root, resolved_plan_env)
+    return execute_cache_action_native(
+      plan,
+      workspace_root,
+      resolved_plan_env,
+      cache_scope~,
+    )
   }
   if action_kind == "cache-restore" {
-    return execute_restore_cache_native(plan, workspace_root, resolved_plan_env)
+    return execute_restore_cache_native(
+      plan,
+      workspace_root,
+      resolved_plan_env,
+      cache_scope~,
+    )
   }
   if action_kind == "cache-save" {
     return builtin_task_result(
-      execute_save_cache_native(plan, workspace_root, resolved_plan_env),
+      execute_save_cache_native(
+        plan,
+        workspace_root,
+        resolved_plan_env,
+        cache_scope~,
+      ),
     )
   }
   if action_kind == "cache-save-post" {
     return builtin_task_result(
       execute_cache_post_save_native(
-        plan, workspace_root, resolved_plan_env, state,
+        plan,
+        workspace_root,
+        resolved_plan_env,
+        state,
+        cache_scope~,
       ),
     )
   }

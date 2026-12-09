@@ -5299,6 +5299,61 @@ async fn run_repo_event_head_commit_auto_detect_repository() -> Unit {
 }
 
 ///|
+/// A cache saved by one run is restored by the next run of the same repository,
+/// in every workspace mode: worktree and tmp run in a new `ws-<time>` directory
+/// each time, and local runs from `.github/workflows/` resolve the workspace as `.`.
+#cfg(target="native")
+async fn run_cache_across_runs() -> Unit {
+  let scenario = "cache-across-runs"
+  for mode in ["worktree", "tmp", "local"] {
+    let label = scenario + " (" + mode + ")"
+    let repo = e2e_prepare_copied_dir(
+      "_build/e2e/workspaces",
+      scenario + "-" + mode,
+      e2e_fixture_dir(scenario),
+    )
+    e2e_prepare_git_checkout_workspace(repo)
+    let run_root = e2e_prepare_dir(
+      "_build/e2e/workspaces",
+      scenario + "-" + mode + "-runs",
+    )
+    let cache_root = e2e_prepare_dir(
+      "_build/e2e/workspaces",
+      scenario + "-" + mode + "-cache",
+    )
+    let workspace_base = e2e_prepare_dir(
+      "_build/e2e/workspaces",
+      scenario + "-" + mode + "-ws",
+    )
+    let expected = ["hit=|", "hit=true|ocean"]
+    for i, want in expected {
+      let result = e2e_run_env(
+        e2e_cli_executable(),
+        [
+          ".github/workflows/cache.yml", "--event", "event.json", "--workspace-mode",
+          mode, "--workspace", workspace_base, "--run-root", run_root, "--cache-root",
+          cache_root,
+        ],
+        repo,
+        env={ "ACTRUN_TRUST": "true" },
+      )
+      e2e_expect_ok(result, label)
+      e2e_expect_contains(result.stdout, "build/record: success", label)
+      e2e_expect_eq(
+        e2e_read_text(
+          e2e_join_path(
+            run_root,
+            "run-" + (i + 1).to_string() + "/tasks/build__record.stdout.log",
+          ),
+        ),
+        want,
+        label + " run " + (i + 1).to_string(),
+      )
+    }
+  }
+}
+
+///|
 #cfg(target="native")
 async fn main {
   println("e2e: local-push-basic")
@@ -5720,6 +5775,10 @@ async fn main {
   println("e2e: include-dirty")
   run_include_dirty()
   println("e2e: include-dirty ok")
+
+  println("e2e: cache-across-runs")
+  run_cache_across_runs()
+  println("e2e: cache-across-runs ok")
 
   println("e2e: all scenarios passed")
 }
