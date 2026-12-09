@@ -122,17 +122,19 @@ async test "exec_with_exclusive_lock: waits for another process's lock, and take
   let root = exclusive_lock_wbtest_root("exclusive-lock-processes")
   let lock = root + "/lock"
   let marker = root + "/released"
+  let go = root + "/go"
   let host = exec_lock_host()
-  // another process takes the lock as both builds do, holds it a while, notes
-  // that it lets go, and lets go
+  // another process takes the lock as both builds do, keeps it until this
+  // test has seen it and a while longer, notes that it lets go, and lets go
   let script =
     #|printf '%s %s 0 h-1' "$$" "$1" > "$2.own" && ln "$2.own" "$2" && rm "$2.own" &&
+    #|i=0 && while [ ! -e "$4" ] && [ "$i" -lt 1000 ]; do sleep 0.01; i=$((i + 1)); done &&
     #|sleep 0.3 && printf done > "$3" && rm "$2"
   let holder = @process.spawn_orphan("sh", [
-    "-c", script, "sh", host, lock, marker,
+    "-c", script, "sh", host, lock, marker, go,
   ])
   for _ in 0..<500 {
-    if @xfs.path_exists(lock) || @xfs.path_exists(marker) {
+    if @xfs.path_exists(lock) {
       break
     }
     @async.sleep(10)
@@ -140,6 +142,7 @@ async test "exec_with_exclusive_lock: waits for another process's lock, and take
   let held_by_other = read_exec_text(lock).map(content => {
     content.has_prefix(holder.to_string() + " ")
   })
+  ignore(write_exec_text(go, "go"))
   let waited = exec_with_exclusive_lock(lock, () => Some(read_exec_text(marker)))
   ignore(@process.wait_pid(holder))
   // another process takes the lock and exits holding it

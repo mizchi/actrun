@@ -374,10 +374,18 @@ async test "publish_cache_entry: an entry another process publishes under the sc
   ignore(write_exec_text(entry + "/value.txt", "stale"))
   let lock = cache_sequence_root(scope) + "/lock"
   ignore(exec_ensure_dir_shared(cache_sequence_root(scope)))
-  // the other process takes the scope's lock as both builds do, waits, sets
-  // the stale directory aside, publishes its entry, and lets go
+  let signals = absolute_exec_path(
+    "_build/test-workspaces/cache-publish-other-signals",
+  )
+  ignore(exec_remove_tree(signals))
+  ignore(ensure_exec_dir_recursive(signals))
+  let go = signals + "/go"
+  // the other process takes the scope's lock as both builds do, keeps it
+  // until this test has seen it and a while longer, sets the stale directory
+  // aside, publishes its entry, and lets go
   let script =
     #|printf '%s %s 0 other-1' "$$" "$1" > "$2.own" && ln "$2.own" "$2" && rm "$2.own" &&
+    #|i=0 && while [ ! -e "$4" ] && [ "$i" -lt 1000 ]; do sleep 0.01; i=$((i + 1)); done &&
     #|sleep 0.3 && mv "$3" "$3.aside" && mkdir "$3.new" && printf other > "$3.new/value.txt" &&
     #|printf k1 > "$3.new/__actrun_cache_key.txt" && mv "$3.new" "$3" && rm "$2"
   let other = @process.spawn_orphan("sh", [
@@ -387,6 +395,7 @@ async test "publish_cache_entry: an entry another process publishes under the sc
     exec_lock_host(),
     lock,
     entry,
+    go,
   ])
   for _ in 0..<500 {
     if @xfs.path_exists(lock) {
@@ -397,6 +406,7 @@ async test "publish_cache_entry: an entry another process publishes under the sc
   let held_by_other = read_exec_text(lock).map(content => {
     content.has_prefix(other.to_string() + " ")
   })
+  ignore(write_exec_text(go, "go"))
   // this save sees the stale directory only once the other has let go
   let base = cache_base_root()
   let mine = cache_wbtest_staging(base, "publish-other-a", "k1", "mine")
@@ -418,6 +428,7 @@ async test "publish_cache_entry: an entry another process publishes under the sc
     ),
   )
   ignore(exec_remove_tree(store))
+  ignore(exec_remove_tree(signals))
   cache_wbtest_clear_sequence(scope)
 }
 
