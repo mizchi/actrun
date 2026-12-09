@@ -359,6 +359,69 @@ async test "publish_cache_entry: saves wait for the scope's lock, and keep the e
 }
 
 ///|
+/// The sequence of a save of another process, of either build, that replaces
+/// a stale directory with a complete entry while this save waits to publish.
+#cfg(target="native")
+async test "publish_cache_entry: an entry another process publishes under the scope's lock is kept" {
+  let scope = absolute_exec_path("_build/test-workspaces/cache-publish-other")
+  cache_wbtest_clear_sequence(scope)
+  let store = cache_store_root(scope)
+  ignore(exec_remove_tree(store))
+  ignore(ensure_exec_dir_recursive(store))
+  // a stale directory at the entry's place (no key file)
+  let entry = store + "/k1"
+  ignore(ensure_exec_dir_recursive(entry))
+  ignore(write_exec_text(entry + "/value.txt", "stale"))
+  let lock = cache_sequence_root(scope) + "/lock"
+  ignore(exec_ensure_dir_shared(cache_sequence_root(scope)))
+  // the other process takes the scope's lock as both builds do, waits, sets
+  // the stale directory aside, publishes its entry, and lets go
+  let script =
+    #|printf '%s %s 0 other-1' "$$" "$1" > "$2.own" && ln "$2.own" "$2" && rm "$2.own" &&
+    #|sleep 0.3 && mv "$3" "$3.aside" && mkdir "$3.new" && printf other > "$3.new/value.txt" &&
+    #|printf k1 > "$3.new/__actrun_cache_key.txt" && mv "$3.new" "$3" && rm "$2"
+  let other = @process.spawn_orphan("sh", [
+    "-c",
+    script,
+    "sh",
+    exec_lock_host(),
+    lock,
+    entry,
+  ])
+  for _ in 0..<500 {
+    if @xfs.path_exists(lock) {
+      break
+    }
+    @async.sleep(10)
+  }
+  let held_by_other = read_exec_text(lock).map(content => {
+    content.has_prefix(other.to_string() + " ")
+  })
+  // this save sees the stale directory only once the other has let go
+  let base = cache_base_root()
+  let mine = cache_wbtest_staging(base, "publish-other-a", "k1", "mine")
+  let published = publish_cache_entry(scope, mine, entry)
+  ignore(@process.wait_pid(other))
+  @debug.debug_inspect(
+    (
+      held_by_other,
+      published,
+      read_exec_text(entry + "/value.txt"),
+      read_cache_entry_key(entry),
+      @xfs.path_exists(mine),
+      // what the other set aside is the stale directory: this save had not
+      // touched the entry's place
+      read_exec_text(entry + ".aside/value.txt"),
+    ),
+    content=(
+      #|(Some(true), true, Some("other"), Some("k1"), false, Some("stale"))
+    ),
+  )
+  ignore(exec_remove_tree(store))
+  cache_wbtest_clear_sequence(scope)
+}
+
+///|
 #cfg(target="native")
 fn read_dir_entries_for_wbtest(path : String) -> Array[String] {
   (try @xfs.read_dir(path) catch {

@@ -7,9 +7,13 @@
 /// A lock file holds its holder's token, `<pid> <host> <ms> <random>`, which
 /// names the holder and is never used twice. It is created whole: the token is
 /// written to a file of the process's own, which is then hard-linked to the
-/// lock file's path; the link fails when the lock file exists. (Where hard
-/// links cannot be made, the lock file is created exclusively in place.) A
-/// holder removes the lock file when done, if it still holds its token.
+/// lock file's path; the link fails when the lock file exists. A holder
+/// removes the lock file when done, if it still holds its token.
+///
+/// Where hard links cannot be made, the lock cannot be had, and saves fail at
+/// once. A lock file created in place would be empty for a moment, which a
+/// process taking away an abandoned empty lock file could take for that file
+/// and remove.
 let exclusive_lock_count : Ref[Int32] = { val: 0, }
 
 ///|
@@ -35,8 +39,15 @@ fn exclusive_lock_remove(path : String) -> Unit {
 }
 
 ///|
+priv enum ExclusiveLockFile {
+  Made
+  Exists
+  Unavailable
+}
+
+///|
 /// Create the file at `path` holding `content`, unless it exists.
-fn exclusive_lock_create(path : String, content : String) -> Bool {
+fn exclusive_lock_create(path : String, content : String) -> ExclusiveLockFile {
   let own = path +
     ".tmp-" +
     exec_lock_pid().to_string() +
@@ -44,19 +55,12 @@ fn exclusive_lock_create(path : String, content : String) -> Bool {
     exec_lock_random_hex()
   defer exclusive_lock_remove(own)
   @xfs.write_string_to_file(own, content) catch {
-    _ => return false
+    _ => return Unavailable
   }
   match exec_lock_link(own, path) {
-    0 => true
-    1 => false
-    _ =>
-      try
-        @xfs.write_file(path, @utf8.encode(content)[:], create_mode=CreateNew)
-      catch {
-        _ => false
-      } noraise {
-        _ => true
-      }
+    0 => Made
+    1 => Exists
+    _ => Unavailable
   }
 }
 
@@ -109,12 +113,16 @@ fn exclusive_lock_take_away(
   )
   let claim = path + ".taking-" + digest.exact_view(start=0, end=24).to_owned()
   for _ in 0..<2 {
-    if exclusive_lock_create(claim, token) {
-      if exclusive_lock_read(path) == Some(content) {
-        exclusive_lock_remove(path)
+    match exclusive_lock_create(claim, token) {
+      Made => {
+        if exclusive_lock_read(path) == Some(content) {
+          exclusive_lock_remove(path)
+        }
+        exclusive_lock_remove(claim)
+        return
       }
-      exclusive_lock_remove(claim)
-      return
+      Unavailable => return
+      Exists => ()
     }
     // the claim is gone again (its claimer is done) or taken away below: try
     // it once more
@@ -128,26 +136,43 @@ fn exclusive_lock_take_away(
 }
 
 ///|
-/// Take the lock file at `path` if no one holds it, or its holder is gone, and
-/// give the token it then holds. It does not wait, so no other job of this
-/// process acts on the lock file in between.
-fn exclusive_lock_try(path : String) -> String? {
+priv enum ExclusiveLockAttempt {
+  Taken(String)
+  Held
+  Failed
+}
+
+///|
+fn exclusive_lock_attempt(
+  made : ExclusiveLockFile,
+  token : String,
+) -> ExclusiveLockAttempt {
+  match made {
+    Made => Taken(token)
+    Exists => Held
+    Unavailable => Failed
+  }
+}
+
+///|
+/// Take the lock file at `path` if no one holds it, or its holder is gone: the
+/// token it then holds, Held when another holds it, or Failed when it cannot be
+/// made. It does not wait, so no other job of this process acts on the lock
+/// file in between.
+fn exclusive_lock_try(path : String) -> ExclusiveLockAttempt {
   let token = exclusive_lock_token()
-  if exclusive_lock_create(path, token) {
-    return Some(token)
+  match exclusive_lock_create(path, token) {
+    Exists => ()
+    made => return exclusive_lock_attempt(made, token)
   }
   guard exclusive_lock_read(path) is Some(seen) else {
-    return if exclusive_lock_create(path, token) { Some(token) } else { None }
+    return exclusive_lock_attempt(exclusive_lock_create(path, token), token)
   }
   if !exclusive_lock_holder_gone(path, seen) {
-    return None
+    return Held
   }
   exclusive_lock_take_away(path, seen, token, 0)
-  if exclusive_lock_create(path, token) {
-    Some(token)
-  } else {
-    None
-  }
+  exclusive_lock_attempt(exclusive_lock_create(path, token), token)
 }
 
 ///|
@@ -160,10 +185,11 @@ fn exclusive_lock_release(path : String, token : String) -> Unit {
 ///|
 async fn exclusive_lock_acquire(path : String) -> String? {
   for _ in 0..<3000 {
-    if exclusive_lock_try(path) is Some(token) {
-      return Some(token)
+    match exclusive_lock_try(path) {
+      Taken(token) => return Some(token)
+      Held => @async.sleep(10)
+      Failed => return None
     }
-    @async.sleep(10)
   }
   None
 }
@@ -171,7 +197,8 @@ async fn exclusive_lock_acquire(path : String) -> String? {
 ///|
 /// Run `f` while holding the lock file at `path`, which other processes, of
 /// either build, and the other jobs of this process alike wait for, and give
-/// what it gives, or None when the lock cannot be had within about 30 seconds.
+/// what it gives, or None when the lock cannot be had within about 30 seconds
+/// (at once where the lock file cannot be made).
 /// It is polled rather than waited for in a worker thread, so saves that wait
 /// for it do not take up the threads that the save holding it needs to finish.
 async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {

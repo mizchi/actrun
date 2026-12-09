@@ -32,11 +32,11 @@ async test "exclusive_lock_try: a holder that runs keeps the lock, one that is g
       exclusive_lock_wbtest_make_old(lock)
     }
     let taken = exclusive_lock_try(lock)
-    let holds = taken is Some(token) && read_exec_text(lock) == Some(token)
-    if taken is Some(token) {
+    let holds = taken is Taken(token) && read_exec_text(lock) == Some(token)
+    if taken is Taken(token) {
       exclusive_lock_release(lock, token)
     }
-    results.push((name, taken is Some(_), holds))
+    results.push((name, taken is Taken(_), holds))
     exclusive_lock_remove(lock)
   }
   attempt("running here, old", "\{exec_lock_pid()} \{host} 0 a-1", true)
@@ -48,19 +48,19 @@ async test "exclusive_lock_try: a holder that runs keeps the lock, one that is g
   // a lock that is let go is removed, and is free for the next one
   let first = exclusive_lock_try(lock)
   let second = exclusive_lock_try(lock)
-  if first is Some(token) {
+  if first is Taken(token) {
     exclusive_lock_release(lock, token)
   }
   let third = exclusive_lock_try(lock)
-  if third is Some(token) {
+  if third is Taken(token) {
     exclusive_lock_release(lock, token)
   }
   @debug.debug_inspect(
     (
       results,
-      first is Some(_),
-      second is Some(_),
-      third is Some(_),
+      first is Taken(_),
+      second is Held,
+      third is Taken(_),
       read_dir_entries_for_wbtest(root),
     ),
     content=(
@@ -74,7 +74,7 @@ async test "exclusive_lock_try: a holder that runs keeps the lock, one that is g
       #|    ("no holder, old", true, true),
       #|  ],
       #|  true,
-      #|  false,
+      #|  true,
       #|  true,
       #|  [],
       #|)
@@ -98,20 +98,20 @@ async test "exclusive_lock_try: an abandoned lock is taken away once, through it
   // left to it
   ignore(write_exec_text(lock, abandoned))
   ignore(write_exec_text(claim, "\{exec_lock_pid()} \{host} 0 f-1"))
-  let while_claimed = exclusive_lock_try(lock)
+  let while_claimed = exclusive_lock_try(lock) is Held
   let left = (read_exec_text(lock), @xfs.path_exists(claim))
   // its claimer is gone too: the claim is taken away, then the lock
   ignore(write_exec_text(claim, "\{dead} \{host} 0 g-1"))
   let taken = exclusive_lock_try(lock)
-  let holds = taken is Some(token) && read_exec_text(lock) == Some(token)
+  let holds = taken is Taken(token) && read_exec_text(lock) == Some(token)
   let entries = read_dir_entries_for_wbtest(root)
-  if taken is Some(token) {
+  if taken is Taken(token) {
     exclusive_lock_release(lock, token)
   }
   @debug.debug_inspect(
     (while_claimed, left == (Some(abandoned), true), holds, entries),
     content=(
-      #|(None, true, true, ["lock"])
+      #|(true, true, true, ["lock"])
     ),
   )
   ignore(exec_remove_tree(root))
@@ -155,6 +155,39 @@ async test "exec_with_exclusive_lock: waits for another process's lock, and take
     (held_by_other, waited, left, after_leaver, @xfs.path_exists(lock)),
     content=(
       #|(Some(true), Some(Some("done")), Some(true), Some("ran"), false)
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
+
+///|
+test "exec_lock_link: makes a link once, and tells an existing path apart" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-link")
+  ignore(write_exec_text(root + "/own", "token"))
+  let first = exec_lock_link(root + "/own", root + "/lock")
+  let second = exec_lock_link(root + "/own", root + "/lock")
+  let missing = exec_lock_link(root + "/missing", root + "/other")
+  @debug.debug_inspect(
+    (first, second, missing, read_exec_text(root + "/lock")),
+    content=(
+      #|(0, 1, 2, Some("token"))
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
+
+///|
+async test "exec_with_exclusive_lock: gives up at once where the lock file cannot be made" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-unavailable")
+  // the lock file's directory is missing, so no file can be made there
+  let lock = root + "/missing/lock"
+  let started = @env.now()
+  let ran = exec_with_exclusive_lock(lock, () => Some("ran"))
+  let quick = @env.now() - started < 1000UL
+  @debug.debug_inspect(
+    (ran, quick, read_dir_entries_for_wbtest(root)),
+    content=(
+      #|(None, true, [])
     ),
   )
   ignore(exec_remove_tree(root))
