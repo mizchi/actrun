@@ -142,6 +142,32 @@ async fn exec_make_executable(path : String) -> Bool {
 }
 
 ///|
+/// The node the setup-node shim runs. A bare command name (the default, `node`) is
+/// looked up on `path_env` now: the shim's directory goes first on PATH, so a shim
+/// that execs `node` by name finds itself and never stops. The setup-node shims'
+/// own directories (an earlier setup-node step's) are skipped. A name that is not
+/// found is kept as it is.
+fn resolve_setup_node_target(node_bin : String, path_env : String) -> String {
+  if node_bin.contains("/") {
+    node_bin
+  } else {
+    let shim_root = absolute_exec_path("_build/actrun/setup_node") + "/"
+    for dir_view in path_env.split(":") {
+      let dir = dir_view.to_owned()
+      let candidate = dir + "/" + node_bin
+      if dir.has_prefix("/") &&
+        !(dir + "/").has_prefix(shim_root) &&
+        @xfs.path_exists(candidate) &&
+        !exec_is_dir(candidate) {
+        break candidate
+      }
+    } nobreak {
+      node_bin
+    }
+  }
+}
+
+///|
 async fn write_setup_node_shim(
   workspace_root : String,
   task_id : String,
@@ -356,8 +382,11 @@ async fn execute_setup_node_native(
     .unwrap_or(
       @env.get_env_var("ACTRUN_SETUP_NODE_BIN").unwrap_or(fallback_node_bin),
     )
-  let node_bin = resolve_exec_bin_for_workspace(
-    configured_setup_node_bin, workspace_root,
+  let node_bin = resolve_setup_node_target(
+    resolve_exec_bin_for_workspace(configured_setup_node_bin, workspace_root),
+    resolved_plan_env
+    .get("PATH")
+    .unwrap_or(@env.get_env_var("PATH").unwrap_or("")),
   )
   let (version_code, version_stdout, version_stderr) = run_command(
     node_bin,

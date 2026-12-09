@@ -3460,6 +3460,68 @@ async test "executor: builtin setup-node exposes requested node version output a
 
 ///|
 #cfg(target="native")
+async test "executor: builtin setup-node shim runs a bare node name found on PATH" {
+  let workspace = prepare_workspace("executor-builtin-setup-node-bare-name")
+  let node_log_path = workspace + "/setup-node-bare-name.log"
+  let fake_node = test_support_prepare_fake_version_node_bin(
+    workspace, node_log_path, "24.9.0",
+  )
+  let fake_dir = executor_test_absolute_path(workspace + "/bin")
+
+  // a shim that execs `node` by name finds itself first on PATH and never stops:
+  // the first shim runs the node found on the job's PATH; the second must not run
+  // the first one's shim (on PATH by then) either
+  let workflow = @actrun.new_workflow("ci", [
+    @actrun.new_job(
+      "build",
+      [
+        @actrun.new_uses_step("setup", "actions/setup-node@v4", with_values={
+          "node-version": "20",
+        }),
+        @actrun.new_run_step(
+          "verify_first",
+          "tail -n 1 \"$(command -v node)\"",
+          shell=Some("bash"),
+        ),
+        @actrun.new_uses_step("setup_again", "actions/setup-node@v4", with_values={
+          "node-version": "22",
+        }),
+        @actrun.new_run_step(
+          "verify_second",
+          "line=$(tail -n 1 \"$(command -v node)\")\ncase \"$line\" in\n  *'/_build/actrun/setup_node/'*) echo shim ;;\n  \"exec '/\"*) echo absolute ;;\n  *) echo \"$line\" ;;\nesac",
+          shell=Some("bash"),
+        ),
+      ],
+      env={
+        "ACTRUN_SETUP_NODE_BIN": "node",
+        "PATH": fake_dir + ":" + @env.get_env_var("PATH").unwrap_or(""),
+      },
+      defaults=@actrun.new_run_defaults(shell=Some("bash")),
+    ),
+  ])
+
+  let lowered = @actrun.lower_push_workflow(workflow)
+  @debug.debug_inspect(lowered.errors, content="[]")
+
+  let report = @actrun.execute_lowered_native(lowered, workspace_root=workspace)
+  @debug.debug_inspect(report.ok, content="true")
+
+  let verify_first = expect_task_report(report, "build/verify_first")
+  @debug.assert_eq(
+    verify_first.stdout.trim(chars=" \n\r\t").to_owned(),
+    "exec '" + fake_node + "' \"$@\"",
+  )
+  let verify_second = expect_task_report(report, "build/verify_second")
+  @debug.debug_inspect(
+    verify_second.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"absolute"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
 async test "executor: builtin setup-node works in job container run step" {
   let workspace = prepare_workspace("executor-builtin-setup-node-container")
   let node_log_path = workspace + "/setup-node-container.log"
