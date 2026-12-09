@@ -77,6 +77,18 @@ fn cache_wbtest_staging(
 }
 
 ///|
+/// Place an entry as a save does under the scope's lock, and remove what it
+/// leaves, as the save does after letting go.
+#cfg(target="native")
+async fn cache_wbtest_place(staging : String, cache_root : String) -> Bool {
+  let (placed, leftovers) = place_cache_entry(staging, cache_root)
+  for leftover in leftovers {
+    ignore(exec_remove_tree(leftover))
+  }
+  placed
+}
+
+///|
 #cfg(target="native")
 async test "place_cache_entry: the first entry stays, a stale one is replaced" {
   let store = absolute_exec_path("_build/test-workspaces/cache-publish-wbtest")
@@ -84,15 +96,15 @@ async test "place_cache_entry: the first entry stays, a stale one is replaced" {
   ignore(ensure_exec_dir_recursive(store))
   let entry = store + "/k1"
   let first = cache_wbtest_staging(store, "k1-1", "k1", "ocean")
-  let published = place_cache_entry(first, entry)
+  let published = cache_wbtest_place(first, entry)
   // a second save of the key finds the entry there: it is kept
   let second = cache_wbtest_staging(store, "k1-2", "k1", "river")
-  let kept = place_cache_entry(second, entry)
+  let kept = cache_wbtest_place(second, entry)
   // a directory without a key file (a failed save of an older actrun) is replaced
   let stale = store + "/k2"
   ignore(ensure_exec_dir_recursive(stale))
   let third = cache_wbtest_staging(store, "k2-1", "k2", "wave")
-  let replaced = place_cache_entry(third, stale)
+  let replaced = cache_wbtest_place(third, stale)
   @debug.debug_inspect(
     (
       published,
@@ -152,26 +164,28 @@ async test "exec_create_dir_exclusive: only the first creation of a path succeed
 
 ///|
 #cfg(target="native")
-async test "set_aside_stale_cache_entry: an entry is put back, a stale directory removed" {
+async test "set_aside_stale_cache_entry: an entry is put back, a stale directory left aside" {
   let root = absolute_exec_path("_build/test-workspaces/cache-aside-wbtest")
   ignore(exec_remove_tree(root))
   ignore(ensure_exec_dir_recursive(root))
   // an entry that another save published after this one found a stale directory
   let entry = cache_wbtest_staging(root, "k1", "k1", "ocean")
-  set_aside_stale_cache_entry(entry, root + "/k1-aside")
+  let entry_left = set_aside_stale_cache_entry(entry, root + "/k1-aside")
   let stale = root + "/k2"
   ignore(ensure_exec_dir_recursive(stale))
   ignore(write_exec_text(stale + "/partial.txt", "x"))
-  set_aside_stale_cache_entry(stale, root + "/k2-aside")
+  let stale_left = set_aside_stale_cache_entry(stale, root + "/k2-aside")
   @debug.debug_inspect(
     (
       read_exec_text(entry + "/value.txt"),
+      entry_left,
       @xfs.path_exists(root + "/k1-aside"),
       @xfs.path_exists(stale),
-      @xfs.path_exists(root + "/k2-aside"),
+      stale_left,
+      read_exec_text(root + "/k2-aside/partial.txt"),
     ),
     content=(
-      #|(Some("ocean"), false, false, false)
+      #|(Some("ocean"), false, false, false, true, Some("x"))
     ),
   )
   ignore(exec_remove_tree(root))
@@ -321,7 +335,7 @@ async test "publish_cache_entry: saves wait for the scope's lock, and keep the e
         @xfs.path_exists(a) &&
         @xfs.path_exists(c)
       // B takes the stale directory away and publishes, then lets go
-      Some((untouched, place_cache_entry(b, entry)))
+      Some((untouched, cache_wbtest_place(b, entry)))
     })
   })
   results.sort()

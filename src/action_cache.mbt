@@ -324,43 +324,54 @@ fn normalize_cache_paths(paths : Array[String]) -> Array[String] {
 /// Take away a directory without a key file at an entry's place: one that an
 /// older actrun left behind from a failed save. Saves publish under the scope's
 /// lock, so no other save publishes an entry there meanwhile. A writer that
-/// does not take the lock still could (an older actrun, which writes entries in
-/// place, or the JS build, which has no lock), so the directory is renamed to
-/// `aside` first, and put back if it turns out to be a complete entry.
+/// does not take that lock still could (an older actrun, which writes entries
+/// in place, or a save of the other build: the native and JS locks do not
+/// exclude each other), so the directory is renamed to `aside` first, and put
+/// back if it turns out to be a complete entry. Gives whether it was left at
+/// `aside`, for the caller to remove.
 async fn set_aside_stale_cache_entry(
   cache_root : String,
   aside : String,
-) -> Unit {
+) -> Bool {
   if !exec_rename_no_replace(cache_root, aside) {
-    return
+    return false
   }
   if cache_entry_complete(aside) && exec_rename_no_replace(aside, cache_root) {
-    return
+    return false
   }
-  // stale, or an entry that a third save has replaced at its place meanwhile
-  ignore(exec_remove_tree(aside))
+  // stale, or an entry that a writer without the lock replaced meanwhile
+  true
 }
 
 ///|
 /// Put a save's staging directory at the cache entry's place, unless an entry
 /// is already there: the rename does not replace it, so of two saves of one key
 /// the first to publish is kept, and an entry is never seen half-written.
-/// The staging directory is removed when it is not published. The caller holds
-/// the scope's lock.
-async fn place_cache_entry(staging : String, cache_root : String) -> Bool {
-  for _ in 0..<3 {
+/// Gives whether the entry is in place, and the directories to remove: a stale
+/// one taken away, and the staging directory when it was not published. The
+/// caller holds the scope's lock, and removes them once it has let go, so that
+/// removing a large tree does not hold up the scope's other saves.
+async fn place_cache_entry(
+  staging : String,
+  cache_root : String,
+) -> (Bool, Array[String]) {
+  let leftovers : Array[String] = []
+  for attempt in 0..<3 {
     if exec_rename_no_replace(staging, cache_root) {
-      return true
+      return (true, leftovers)
     }
     if cache_entry_complete(cache_root) {
       break
     }
     if @xfs.path_exists(cache_root) {
-      set_aside_stale_cache_entry(cache_root, staging + "-aside")
+      let aside = staging + "-aside-" + attempt.to_string()
+      if set_aside_stale_cache_entry(cache_root, aside) {
+        leftovers.push(aside)
+      }
     }
   }
-  ignore(exec_remove_tree(staging))
-  cache_entry_complete(cache_root)
+  leftovers.push(staging)
+  (cache_entry_complete(cache_root), leftovers)
 }
 
 ///|
@@ -373,16 +384,17 @@ async fn publish_cache_entry(
   staging : String,
   cache_root : String,
 ) -> Bool {
-  match
+  let (published, leftovers) = match
     with_cache_scope_lock(scope_root, () => {
       Some(place_cache_entry(staging, cache_root))
     }) {
-    Some(published) => published
-    None => {
-      ignore(exec_remove_tree(staging))
-      false
-    }
+    Some(placed) => placed
+    None => (false, [staging])
   }
+  for leftover in leftovers {
+    ignore(exec_remove_tree(leftover))
+  }
+  published
 }
 
 ///|

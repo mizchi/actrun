@@ -191,11 +191,83 @@ async fn exec_rename_replace(src : String, dst : String) -> Bool {
 }
 
 ///|
-/// Run `f`, as the native build does under an exclusive lock on `path`. Node
-/// has no file locks, so the JS build runs it unlocked (as it renames without
-/// RENAME_NOREPLACE), which holds while one run at a time saves to a cache.
+/// Take the lock file at `path` if no one holds it: create it exclusively,
+/// with this process's id, host and a token of its own, and give the token
+/// ("" when it is held). A lock file whose holder is gone (a process of this
+/// host that no longer runs, or a file a minute old, as a lock is held for a
+/// few renames) is taken away first. That is done by a rename to a name of
+/// this process's own, and if what was renamed is not the file that was judged
+/// stale (another process took the lock meanwhile), it is linked back, which
+/// does not replace a lock file made since.
+#cfg(target="js")
+extern "js" fn js_try_lock_ffi(path : String) -> String =
+  #| function(path) {
+  #|   var fs = require('fs');
+  #|   var os = require('os');
+  #|   var token = process.pid + ' ' + os.hostname() + ' ' + Date.now() + ' ' + Math.random();
+  #|   function create() {
+  #|     try {
+  #|       var fd = fs.openSync(path, 'wx');
+  #|       try { fs.writeSync(fd, token); } finally { fs.closeSync(fd); }
+  #|       return true;
+  #|     } catch (e) {
+  #|       return false;
+  #|     }
+  #|   }
+  #|   if (create()) return token;
+  #|   var seen;
+  #|   try { seen = fs.readFileSync(path, 'utf8'); } catch (e) { return create() ? token : ''; }
+  #|   var parts = seen.split(' ');
+  #|   var stale = false;
+  #|   if (parts.length === 4 && parts[1] === os.hostname()) {
+  #|     try { process.kill(parseInt(parts[0], 10), 0); } catch (e) { stale = e.code === 'ESRCH'; }
+  #|   }
+  #|   if (!stale) {
+  #|     try { stale = Date.now() - fs.statSync(path).mtimeMs > 60000; } catch (e) { return ''; }
+  #|   }
+  #|   if (!stale) return '';
+  #|   var aside = path + '.stale-' + process.pid + '-' + Math.random();
+  #|   try { fs.renameSync(path, aside); } catch (e) { return ''; }
+  #|   var moved = null;
+  #|   try { moved = fs.readFileSync(aside, 'utf8'); } catch (e) {}
+  #|   if (moved !== seen) {
+  #|     try { fs.linkSync(aside, path); } catch (e) {}
+  #|   }
+  #|   try { fs.unlinkSync(aside); } catch (e) {}
+  #|   return create() ? token : '';
+  #| }
+
+///|
+#cfg(target="js")
+extern "js" fn js_unlock_ffi(path : String, token : String) -> Unit =
+  #| function(path, token) {
+  #|   var fs = require('fs');
+  #|   try {
+  #|     if (fs.readFileSync(path, 'utf8') === token) fs.unlinkSync(path);
+  #|   } catch (e) {}
+  #| }
+
+///|
+/// Run `f` while holding an exclusive lock, as the native build does with an
+/// flock on `path`, and give what it gives, or None when the lock cannot be had
+/// within about 30 seconds. Node has no file locks, so the lock here is a file
+/// created exclusively beside `path` (`path` + ".node"), which a process takes
+/// away when its holder is gone. The two builds do not lock each other out.
 #cfg(target="js")
 async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {
-  ignore(path)
+  let lock_path = path + ".node"
+  let mut token = ""
+  for _ in 0..<3000 {
+    token = js_try_lock_ffi(lock_path)
+    if token.length() > 0 {
+      break
+    }
+    @async.sleep(10)
+  }
+  if token.length() == 0 {
+    return None
+  }
+  let held = token
+  defer js_unlock_ffi(lock_path, held)
   f()
 }
