@@ -67,9 +67,17 @@ fn exclusive_lock_create(path : String, content : String) -> Bool {
 /// cannot be asked, so its lock file (like one that names no holder) is taken
 /// for abandoned once it is a minute old.
 ///
-/// A holder that is gone but whose process id now names another running
-/// process is taken to hold the lock still: the saves that wait for it fail
-/// after about 30 seconds.
+/// Two cases are known not to hold:
+/// - A holder that is gone but whose process id now names another running
+///   process is taken to hold the lock still: the saves that wait for it fail
+///   after about 30 seconds.
+/// - Where hosts share the cache root, a process that is stopped for over a
+///   minute while it holds the lock, or a claim (between reading the lock file
+///   again and removing it), is taken for gone by the other hosts though it
+///   still runs. Once it resumes, it shares the lock with the process that
+///   took it, or removes that process's lock. A shared directory cannot tell
+///   such a process from one that is gone, and a lock of a host that is gone
+///   must not block the scope for good.
 fn exclusive_lock_holder_gone(path : String, content : String) -> Bool {
   let parts = content.split(" ").to_array()
   if parts.length() == 4 && parts[1] == exec_lock_host() {
