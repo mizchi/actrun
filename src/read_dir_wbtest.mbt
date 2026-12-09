@@ -76,11 +76,19 @@ async test "read_dir_entries: safe while another process changes the directory" 
     #|  done
     #|  : > "$root/stopped"
     #|) </dev/null >/dev/null 2>&1 &
-  ignore(run_command("sh", ["-c", script, "sh", root]))
+  let (code, _, stderr) = run_command("sh", ["-c", script, "sh", root])
   let mut waited = 0
-  while !@xfs.path_exists(root + "/started") && waited < 500 {
+  while code == 0 && !@xfs.path_exists(root + "/started") && waited < 500 {
     @async.sleep(10)
     waited += 1
+  }
+  // without the other process, the listings would test nothing
+  if code != 0 || !@xfs.path_exists(root + "/started") {
+    ignore(write_exec_text(root + "/stop", ""))
+    ignore(exec_remove_tree(root))
+    fail(
+      "the process that changes the directory did not start (exit \{code}): \{stderr}",
+    )
   }
   let mut listings = 0
   let mut bad = 0
@@ -105,6 +113,8 @@ async test "read_dir_entries: safe while another process changes the directory" 
     }
     listings += 1
   }
+  // it was still changing the directory when the listings ended
+  let changing = !@xfs.path_exists(root + "/stopped")
   ignore(write_exec_text(root + "/stop", ""))
   waited = 0
   while !@xfs.path_exists(root + "/stopped") && waited < 500 {
@@ -113,9 +123,85 @@ async test "read_dir_entries: safe while another process changes the directory" 
   }
   ignore(exec_remove_tree(root))
   @debug.debug_inspect(
-    (listings, bad, error),
+    (listings, bad, error, changing),
     content=(
-      #|(1500, 0, "")
+      #|(1500, 0, "", true)
     ),
   )
+}
+
+///|
+/// A lister that fails for the directories named, and lists the others.
+fn read_dir_wbtest_failing(
+  names : Array[String],
+) -> (String) -> ArrayView[String] raise @xfs.IOError {
+  path => {
+    if names.contains(path) {
+      raise @xfs.IOError("cannot list '\{path}'")
+    }
+    read_dir_entries(path)
+  }
+}
+
+///|
+test "exec_copy_tree, exec_clear_dir_contents, exec_copy_dir_contents: a directory that cannot be listed fails them" {
+  let root = read_dir_wbtest_root("read-dir-unlisted")
+  let src = root + "/src"
+  ignore(ensure_exec_dir_recursive(src + "/sub"))
+  ignore(write_exec_text(src + "/a.txt", "a"))
+  ignore(write_exec_text(src + "/sub/b.txt", "b"))
+  // a copy: a directory, at the top or below, that cannot be listed fails it
+  let copied = exec_copy_tree(src, root + "/copy")
+  let copy = (
+    copied,
+    read_exec_text(root + "/copy/sub/b.txt"),
+    exec_copy_tree(
+      src,
+      root + "/copy-top",
+      list_dir=read_dir_wbtest_failing([src]),
+    ),
+    exec_copy_tree(
+      src,
+      root + "/copy-sub",
+      list_dir=read_dir_wbtest_failing([src + "/sub"]),
+    ),
+  )
+  // a clear: what could not be listed is not taken for empty
+  let dst = root + "/dst"
+  ignore(ensure_exec_dir_recursive(dst))
+  ignore(write_exec_text(dst + "/stale.txt", "stale"))
+  let clear = (
+    exec_clear_dir_contents(dst, list_dir=read_dir_wbtest_failing([dst])),
+    @xfs.path_exists(dst + "/stale.txt"),
+  )
+  // a checkout's copy: a source that cannot be listed, or is missing, fails it
+  let contents = (
+    exec_copy_dir_contents(src, dst, list_dir=read_dir_wbtest_failing([src])),
+    exec_copy_dir_contents(root + "/missing", dst),
+    exec_copy_dir_contents(src, dst),
+    read_dir_wbtest_sorted(dst),
+    read_exec_text(dst + "/sub/b.txt"),
+  )
+  ignore(exec_remove_tree(root))
+  @debug.debug_inspect(
+    (copy, clear, contents),
+    content=(
+      #|(
+      #|  (true, Some("b"), false, false),
+      #|  (false, true),
+      #|  (false, false, true, ["a.txt", "sub"], Some("b")),
+      #|)
+    ),
+  )
+}
+
+///|
+fn read_dir_wbtest_sorted(path : String) -> Array[String] {
+  let names = try read_dir_entries(path) catch {
+    _ => []
+  } noraise {
+    value => value.to_owned()
+  }
+  names.sort_by(String::lexical_compare)
+  names
 }

@@ -2606,18 +2606,25 @@ fn exec_leaf_name(path : String) -> String {
 }
 
 ///|
-fn exec_copy_tree(src : String, dst : String) -> Bool {
+/// Copies `src` to `dst`. A directory that cannot be listed fails the copy,
+/// as a file that cannot be read does, rather than being copied empty.
+/// `list_dir` lists a directory (tests stand in for it).
+fn exec_copy_tree(
+  src : String,
+  dst : String,
+  list_dir~ : (String) -> ArrayView[String] raise @xfs.IOError = read_dir_entries,
+) -> Bool {
   if exec_is_dir(src) {
     if !ensure_exec_dir_recursive(dst) {
       return false
     }
-    let entries = try read_dir_entries(src) catch {
-      _ => []
+    let entries = try list_dir(src) catch {
+      _ => return false
     } noraise {
       value => value.to_owned()
     }
     for entry in entries {
-      if !exec_copy_tree(src + "/" + entry, dst + "/" + entry) {
+      if !exec_copy_tree(src + "/" + entry, dst + "/" + entry, list_dir~) {
         return false
       }
     }
@@ -2635,12 +2642,17 @@ fn exec_copy_tree(src : String, dst : String) -> Bool {
 }
 
 ///|
-fn exec_clear_dir_contents(path : String) -> Bool {
+/// Removes everything in `path` but `.git`. A directory that cannot be listed
+/// fails, rather than being left as it is.
+fn exec_clear_dir_contents(
+  path : String,
+  list_dir~ : (String) -> ArrayView[String] raise @xfs.IOError = read_dir_entries,
+) -> Bool {
   if !ensure_exec_dir_recursive(path) {
     return false
   }
-  let entries = try read_dir_entries(path) catch {
-    _ => []
+  let entries = try list_dir(path) catch {
+    _ => return false
   } noraise {
     value => value.to_owned()
   }
@@ -2657,17 +2669,23 @@ fn exec_clear_dir_contents(path : String) -> Bool {
 }
 
 ///|
-fn exec_copy_dir_contents(src : String, dst : String) -> Bool {
-  if !exec_clear_dir_contents(dst) {
+/// Replaces what is in `dst` (but `.git`) with what is in `src`. A directory
+/// of either that cannot be listed (a missing `src` included) fails.
+fn exec_copy_dir_contents(
+  src : String,
+  dst : String,
+  list_dir~ : (String) -> ArrayView[String] raise @xfs.IOError = read_dir_entries,
+) -> Bool {
+  if !exec_clear_dir_contents(dst, list_dir~) {
     return false
   }
-  let entries = try read_dir_entries(src) catch {
-    _ => []
+  let entries = try list_dir(src) catch {
+    _ => return false
   } noraise {
     value => value.to_owned()
   }
   for entry in entries {
-    if !exec_copy_tree(src + "/" + entry, dst + "/" + entry) {
+    if !exec_copy_tree(src + "/" + entry, dst + "/" + entry, list_dir~) {
       return false
     }
   }
