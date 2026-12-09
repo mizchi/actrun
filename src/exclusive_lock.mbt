@@ -195,9 +195,12 @@ fn exclusive_lock_release(path : String, token : String) -> Unit {
 }
 
 ///|
-async fn exclusive_lock_acquire(path : String) -> String? {
+async fn exclusive_lock_acquire(
+  path : String,
+  link : (String, String) -> Int32,
+) -> String? {
   for _ in 0..<3000 {
-    match exclusive_lock_try(path) {
+    match exclusive_lock_try(path, link~) {
       Taken(token) => return Some(token)
       Held => @async.sleep(10)
       Failed => return None
@@ -213,8 +216,13 @@ async fn exclusive_lock_acquire(path : String) -> String? {
 /// (at once where the lock file cannot be made).
 /// It is polled rather than waited for in a worker thread, so saves that wait
 /// for it do not take up the threads that the save holding it needs to finish.
-async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {
-  guard exclusive_lock_acquire(path) is Some(token) else { return None }
+/// `link` makes the lock file's hard link (a test gives one that fails).
+async fn[T] exec_with_exclusive_lock(
+  path : String,
+  f : async () -> T?,
+  link~ : (String, String) -> Int32 = exec_lock_link,
+) -> T? {
+  guard exclusive_lock_acquire(path, link) is Some(token) else { return None }
   defer exclusive_lock_release(path, token)
   f()
 }

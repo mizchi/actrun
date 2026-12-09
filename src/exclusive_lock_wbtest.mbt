@@ -236,3 +236,41 @@ async test "exclusive_lock_try: where hard links cannot be made, no lock file is
   )
   ignore(exec_remove_tree(root))
 }
+
+///|
+async test "exec_with_exclusive_lock: where the link fails after the token is written, the callback does not run" {
+  let root = exclusive_lock_wbtest_root("exclusive-lock-link-fails")
+  let lock = root + "/lock"
+  // the token file is written in full before the link is tried; the link then
+  // fails
+  let at_link : Array[(Bool, Int32, Bool)] = []
+  let failing = (src : String, dst : String) => {
+    let token = read_exec_text(src).unwrap_or("")
+    at_link.push(
+      (
+        src.has_prefix(lock + ".tmp-"),
+        token.split(" ").to_array().length(),
+        @xfs.path_exists(dst),
+      ),
+    )
+    2
+  }
+  let ran : Array[String] = []
+  let started = @env.now()
+  let result = exec_with_exclusive_lock(
+    lock,
+    () => {
+      ran.push("ran")
+      Some("ran")
+    },
+    link=failing,
+  )
+  let quick = @env.now() - started < 1000UL
+  @debug.debug_inspect(
+    (result, ran, quick, at_link, read_dir_entries_for_wbtest(root)),
+    content=(
+      #|(None, [], true, [(true, 4, false)], [])
+    ),
+  )
+  ignore(exec_remove_tree(root))
+}
