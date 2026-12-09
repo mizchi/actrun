@@ -972,7 +972,12 @@ fn if_condition_atom_value(
   }
   if if_number_literal(text) {
     let trimmed = text.trim(chars=" \t\n\r").to_owned()
-    return if_condition_value_from_json(Json::string(trimmed))
+    // A number, so that 0 is falsy; repr keeps the text it compares and prints as
+    return match try_parse_double(trimmed) {
+      Some(number) =>
+        if_condition_value_from_json(Json::number(number, repr=trimmed))
+      None => if_condition_value_from_json(Json::string(trimmed))
+    }
   }
   match if_expression_function_value(text, ctx) {
     Some(value) => return value
@@ -1236,8 +1241,8 @@ fn eval_if_condition_bool(text : String, ctx : IfConditionContext) -> Bool {
   match find_top_level_if_operator(trimmed, "!=") {
     Some(idx) =>
       return !if_condition_value_eq(
-        if_condition_atom_value(if_text_slice(trimmed, 0, idx), ctx),
-        if_condition_atom_value(
+        eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx),
+        eval_if_expression_value(
           if_text_slice(trimmed, idx + 2, trimmed.length()),
           ctx,
         ),
@@ -1247,8 +1252,8 @@ fn eval_if_condition_bool(text : String, ctx : IfConditionContext) -> Bool {
   match find_top_level_if_operator(trimmed, "==") {
     Some(idx) =>
       return if_condition_value_eq(
-        if_condition_atom_value(if_text_slice(trimmed, 0, idx), ctx),
-        if_condition_atom_value(
+        eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx),
+        eval_if_expression_value(
           if_text_slice(trimmed, idx + 2, trimmed.length()),
           ctx,
         ),
@@ -1257,8 +1262,8 @@ fn eval_if_condition_bool(text : String, ctx : IfConditionContext) -> Bool {
   }
   match find_top_level_if_operator(trimmed, ">=") {
     Some(idx) => {
-      let left = if_condition_atom_value(if_text_slice(trimmed, 0, idx), ctx)
-      let right = if_condition_atom_value(
+      let left = eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx)
+      let right = eval_if_expression_value(
         if_text_slice(trimmed, idx + 2, trimmed.length()),
         ctx,
       )
@@ -1268,8 +1273,8 @@ fn eval_if_condition_bool(text : String, ctx : IfConditionContext) -> Bool {
   }
   match find_top_level_if_operator(trimmed, "<=") {
     Some(idx) => {
-      let left = if_condition_atom_value(if_text_slice(trimmed, 0, idx), ctx)
-      let right = if_condition_atom_value(
+      let left = eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx)
+      let right = eval_if_expression_value(
         if_text_slice(trimmed, idx + 2, trimmed.length()),
         ctx,
       )
@@ -1279,8 +1284,8 @@ fn eval_if_condition_bool(text : String, ctx : IfConditionContext) -> Bool {
   }
   match find_top_level_if_operator(trimmed, ">") {
     Some(idx) => {
-      let left = if_condition_atom_value(if_text_slice(trimmed, 0, idx), ctx)
-      let right = if_condition_atom_value(
+      let left = eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx)
+      let right = eval_if_expression_value(
         if_text_slice(trimmed, idx + 1, trimmed.length()),
         ctx,
       )
@@ -1290,8 +1295,8 @@ fn eval_if_condition_bool(text : String, ctx : IfConditionContext) -> Bool {
   }
   match find_top_level_if_operator(trimmed, "<") {
     Some(idx) => {
-      let left = if_condition_atom_value(if_text_slice(trimmed, 0, idx), ctx)
-      let right = if_condition_atom_value(
+      let left = eval_if_expression_value(if_text_slice(trimmed, 0, idx), ctx)
+      let right = eval_if_expression_value(
         if_text_slice(trimmed, idx + 1, trimmed.length()),
         ctx,
       )

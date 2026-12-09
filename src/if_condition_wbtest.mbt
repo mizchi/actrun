@@ -76,3 +76,47 @@ test "evaluate_operator_expression: leaves expressions without a top-level opera
     content="None",
   )
 }
+
+///|
+test "evaluate_operator_expression: comparison operands are expressions" {
+  @debug.debug_inspect(
+    operator_expression_for_test("(env.NAME || 'fallback') == 'ocean'"),
+    content=(
+      #|Some("true")
+    ),
+  )
+  @debug.debug_inspect(
+    operator_expression_for_test("(env.EMPTY || 'fallback') == 'fallback'"),
+    content=(
+      #|Some("true")
+    ),
+  )
+}
+
+///|
+test "evaluate_operator_expression: number literals keep their truthiness" {
+  @debug.debug_inspect(
+    operator_expression_for_test("0 || 'fallback'"),
+    content=(
+      #|Some("fallback")
+    ),
+  )
+  @debug.debug_inspect(
+    operator_expression_for_test("!0"),
+    content=(
+      #|Some("true")
+    ),
+  )
+  @debug.debug_inspect(
+    operator_expression_for_test("'0' || 'fallback'"),
+    content=(
+      #|Some("0")
+    ),
+  )
+  @debug.debug_inspect(
+    operator_expression_for_test("1 == '1'"),
+    content=(
+      #|Some("true")
+    ),
+  )
+}
