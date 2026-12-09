@@ -199,6 +199,22 @@ fn e2e_prepare_copied_dir(
 }
 
 ///|
+/// The cache store's directory name for a scope (`cache_scope_key` in actrun):
+/// `/` as `__`, and `_` and `:` escaped as `_5f` and `_3a`.
+fn e2e_cache_scope_key(path : String) -> String {
+  let key = StringBuilder()
+  for ch in path {
+    match ch {
+      '/' => key.write_string("__")
+      '_' => key.write_string("_5f")
+      ':' => key.write_string("_3a")
+      _ => key.write_char(ch)
+    }
+  }
+  key.to_string()
+}
+
+///|
 fn e2e_fixture_dir(name : String) -> String {
   e2e_join_path("testdata/e2e", name)
 }
@@ -1219,7 +1235,8 @@ async fn run_store_basic() -> Unit {
     e2e_read_text(
       e2e_join_path(
         cache_root,
-        workspace_key + "/run-store-basic-key/artifacts/result.txt",
+        e2e_cache_scope_key(e2e_absolute_path(workspace)) +
+        "/run-store-basic-key/artifacts/result.txt",
       ),
     ),
     "push|mizchi/actrun",

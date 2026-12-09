@@ -368,7 +368,7 @@ on:
 | `tmp` | Clone to a temp directory via `git clone` |
 | `docker` | Run in a Docker container |
 
-Caches (`actions/cache`, and `actions/setup-node` with `cache:`) are kept per source repository under `ACTRUN_CACHE_ROOT`, not per workspace, so a `worktree` or `tmp` run restores what an earlier run of the same repository saved. As on GitHub, a saved entry does not change: saving a key that is already cached keeps the first entry.
+Caches (`actions/cache`, and `actions/setup-node` with `cache:`) are kept per source repository under `ACTRUN_CACHE_ROOT`, not per workspace, so a `worktree` or `tmp` run restores what an earlier run of the same repository saved. As on GitHub, a saved entry does not change: saving a key that is already cached keeps the first entry, and of runs that save one key at the same time, the first to finish is kept (a save is copied aside and renamed into place, so an entry is never seen half-written).
 
 ## Container Runtime
 

@@ -103,3 +103,68 @@ fn normalize_cli_args(args : Array[String]) -> Array[String] {
     args
   }
 }
+
+///|
+#cfg(target="js")
+extern "js" fn js_rename_dir_ffi(src : String, dst : String) -> Bool =
+  #| function(src, dst) {
+  #|   var fs = require('fs');
+  #|   try {
+  #|     if (fs.existsSync(dst)) return false;
+  #|     fs.renameSync(src, dst);
+  #|     return true;
+  #|   } catch (e) {
+  #|     return false;
+  #|   }
+  #| }
+
+///|
+/// Rename a directory to a path that does not exist yet: false when the target
+/// exists. Node has no no-replace rename; a rename onto a non-empty directory,
+/// which every cache entry is, fails all the same.
+#cfg(target="js")
+async fn exec_rename_no_replace(src : String, dst : String) -> Bool {
+  js_rename_dir_ffi(src, dst)
+}
+
+///|
+#cfg(target="js")
+extern "js" fn js_create_dir_exclusive_ffi(path : String) -> Bool =
+  #| function(path) {
+  #|   var fs = require('fs');
+  #|   try {
+  #|     fs.mkdirSync(path);
+  #|     return true;
+  #|   } catch (e) {
+  #|     return false;
+  #|   }
+  #| }
+
+///|
+/// Create a directory that does not exist yet, atomically: false when the path
+/// exists (or the directory cannot be made), so of two processes only one gets it.
+#cfg(target="js")
+async fn exec_create_dir_exclusive(path : String) -> Bool {
+  js_create_dir_exclusive_ffi(path)
+}
+
+///|
+#cfg(target="js")
+extern "js" fn js_ensure_dir_shared_ffi(path : String) -> Bool =
+  #| function(path) {
+  #|   var fs = require('fs');
+  #|   try {
+  #|     fs.mkdirSync(path, { recursive: true });
+  #|     return fs.statSync(path).isDirectory();
+  #|   } catch (e) {
+  #|     return false;
+  #|   }
+  #| }
+
+///|
+/// Make a directory and its parents unless they exist, also when other
+/// processes make them at the same time.
+#cfg(target="js")
+async fn exec_ensure_dir_shared(path : String) -> Bool {
+  js_ensure_dir_shared_ffi(path)
+}

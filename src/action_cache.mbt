@@ -12,11 +12,40 @@ fn cache_scope_root(workspace_root : String, cache_scope : String) -> String {
 }
 
 ///|
-/// The name of a scope's directory in the cache store.
+/// The name of a scope's directory in the cache store: its normalized absolute
+/// path with `/` written as `__`, as in the other stores, and `_` and `:` as
+/// `_5f` and `_3a`, so that two scopes never share a directory (`/a/b` and
+/// `/a__b` would). A path without `_` or `:` keeps the name it had before.
 pub fn cache_scope_key(scope_root : String) -> String {
-  sanitize_task_id(
-    normalize_exec_path(absolute_exec_path(resolve_task_cwd(scope_root, ""))),
+  let path = normalize_exec_path(
+    absolute_exec_path(resolve_task_cwd(scope_root, "")),
   )
+  let key = StringBuilder()
+  for ch in path {
+    match ch {
+      '/' => key.write_string("__")
+      '_' => key.write_string("_5f")
+      ':' => key.write_string("_3a")
+      _ => key.write_char(ch)
+    }
+  }
+  key.to_string()
+}
+
+///|
+/// A save copies its entry into a directory of its own under this directory of
+/// the scope's store, and renames it to the entry when it is complete. Saves in
+/// progress live there, not beside the entries, so a lookup that lists the
+/// store sees an entry appear only when it is published.
+fn cache_staging_dir_name() -> String {
+  "__actrun_staging"
+}
+
+///|
+/// Whether a name in a scope's cache store is the directory of saves in
+/// progress (and of ones that were cut off), not an entry.
+pub fn is_cache_staging_entry(name : String) -> Bool {
+  name == cache_staging_dir_name()
 }
 
 ///|
@@ -157,7 +186,7 @@ fn resolve_cache_restore_lookup(
     let mut selected_key = ""
     let mut selected_sequence = -1
     for entry in entries {
-      if entry == "__actrun_sequence.txt" {
+      if entry == "__actrun_sequence.txt" || is_cache_staging_entry(entry) {
         continue
       }
       let entry_root = store_root + "/" + entry
@@ -223,7 +252,25 @@ fn normalize_cache_paths(paths : Array[String]) -> Array[String] {
 }
 
 ///|
-fn execute_save_cache_native(
+/// Publish a save's staging directory as the cache entry, unless the entry is
+/// already there: the rename does not replace it, so of two saves of one key
+/// the first to finish is kept, and an entry is never seen half-written.
+/// The staging directory is removed when it is not published.
+async fn publish_cache_entry(staging : String, cache_root : String) -> Bool {
+  // a directory without a key file is not an entry: one that an older actrun
+  // left behind from a failed save
+  if @xfs.path_exists(cache_root) && !cache_entry_complete(cache_root) {
+    ignore(exec_remove_tree(cache_root))
+  }
+  if exec_rename_no_replace(staging, cache_root) {
+    return true
+  }
+  ignore(exec_remove_tree(staging))
+  cache_entry_complete(cache_root)
+}
+
+///|
+async fn execute_save_cache_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
@@ -245,28 +292,42 @@ fn execute_save_cache_native(
   }
   let cache_root = cache_store_path(scope_root, key)
   // Caches are shared by every run of the repository, and an entry never
-  // changes once saved (as on GitHub): keep it rather than rewrite it under a
-  // run that may be restoring it.
+  // changes once saved (as on GitHub).
   if cache_entry_complete(cache_root) {
     return task_report_success(plan, workspace_root)
   }
-  if !exec_remove_tree(cache_root) {
-    return task_report_failure(
-      plan,
-      workspace_root,
-      "failed to clear cache store for '\{key}'",
-    )
+  // Copy into a staging directory of this save's own, then publish it whole.
+  // The directory is created exclusively, so concurrent saves (other runs of
+  // the same job included) never share one.
+  let staging_root = cache_store_root(scope_root) +
+    "/" +
+    cache_staging_dir_name()
+  let staging_base = staging_root +
+    "/" +
+    @env.now().to_string() +
+    "-" +
+    sanitize_task_id(plan.id)
+  let mut created = ""
+  if exec_ensure_dir_shared(staging_root) {
+    for attempt in 0..<100 {
+      let candidate = staging_base + "-" + attempt.to_string()
+      if exec_create_dir_exclusive(candidate) {
+        created = candidate
+        break
+      }
+    }
   }
-  if !ensure_exec_dir_recursive(cache_root) {
+  let staging = created
+  if staging.length() == 0 {
     return task_report_failure(
       plan,
       workspace_root,
       "failed to prepare cache store for '\{key}'",
     )
   }
-  // a save that fails leaves no entry behind
+  // a save that fails leaves nothing behind
   let fail = (message : String) => {
-    ignore(exec_remove_tree(cache_root))
+    ignore(exec_remove_tree(staging))
     task_report_failure(plan, workspace_root, message)
   }
   let mut copied = false
@@ -281,7 +342,7 @@ fn execute_save_cache_native(
         "cache-save path '\{input_path}' must stay within the workspace",
       )
     }
-    let target = cache_root + "/" + relative_path
+    let target = staging + "/" + relative_path
     if !exec_copy_tree(resolved_path, target) {
       return fail("failed to save cache path '\{input_path}'")
     }
@@ -290,8 +351,15 @@ fn execute_save_cache_native(
   if !copied {
     return fail("cache-save found no files for '\{path_input}'")
   }
-  if !write_cache_metadata(scope_root, key, cache_root) {
+  if !write_cache_metadata(scope_root, key, staging) {
     return fail("failed to write cache metadata for '\{key}'")
+  }
+  if !publish_cache_entry(staging, cache_root) {
+    return task_report_failure(
+      plan,
+      workspace_root,
+      "failed to publish cache for '\{key}'",
+    )
   }
   task_report_success(plan, workspace_root)
 }
@@ -518,7 +586,7 @@ fn execute_cache_action_native(
 }
 
 ///|
-fn execute_cache_post_save_native(
+async fn execute_cache_post_save_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
@@ -553,7 +621,7 @@ fn execute_cache_post_save_native(
 }
 
 ///|
-fn execute_cache_builtin_native(
+async fn execute_cache_builtin_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],

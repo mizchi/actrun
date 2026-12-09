@@ -523,7 +523,7 @@ async fn execute_setup_node_native(
 }
 
 ///|
-fn execute_setup_node_cache_post_native(
+async fn execute_setup_node_cache_post_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],

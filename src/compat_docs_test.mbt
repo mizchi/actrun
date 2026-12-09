@@ -10,9 +10,7 @@ fn compat_docs_cache_store_root(workspace : String) -> String {
   } else {
     cwd + "/" + workspace
   }
-  let workspace_key = absolute_workspace
-    .replace_all(old="/", new="__")
-    .replace_all(old=":", new="_")
+  let workspace_key = @actrun.cache_scope_key(absolute_workspace)
   if cwd.has_suffix("/") {
     cwd + "_build/actrun/cache/" + workspace_key
   } else {

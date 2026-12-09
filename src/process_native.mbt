@@ -44,3 +44,33 @@ fn shell_quote(s : String) -> String {
 fn normalize_cli_args(args : Array[String]) -> Array[String] {
   args
 }
+
+///|
+/// Rename a directory to a path that does not exist yet, atomically: false when
+/// the target exists (renameat2 RENAME_NOREPLACE / renameatx_np RENAME_EXCL).
+async fn exec_rename_no_replace(src : String, dst : String) -> Bool {
+  @afs.rename(src, dst, replace=false) catch {
+    _ => return false
+  }
+  true
+}
+
+///|
+/// Create a directory that does not exist yet, atomically: false when the path
+/// exists (or the directory cannot be made), so of two processes only one gets it.
+async fn exec_create_dir_exclusive(path : String) -> Bool {
+  @afs.mkdir(path) catch {
+    _ => return false
+  }
+  true
+}
+
+///|
+/// Make a directory and its parents unless they exist, also when other
+/// processes make them at the same time.
+async fn exec_ensure_dir_shared(path : String) -> Bool {
+  @afs.mkdir(path, recursive=true, allow_exist=true) catch {
+    _ => return false
+  }
+  true
+}

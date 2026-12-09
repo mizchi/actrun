@@ -1854,7 +1854,7 @@ fn collect_run_caches(scope_root : String) -> Array[RunCacheRecord] {
   }
   let caches : Array[RunCacheRecord] = []
   for entry in sorted_dir_entries(store_root) {
-    if entry == "__actrun_sequence.txt" {
+    if entry == "__actrun_sequence.txt" || @ar.is_cache_staging_entry(entry) {
       continue
     }
     let cache_root = join_path(store_root, entry)
@@ -6354,7 +6354,7 @@ fn collect_cache_list_records(
       continue
     }
     for entry in sorted_dir_entries(workspace_root) {
-      if entry == "__actrun_sequence.txt" {
+      if entry == "__actrun_sequence.txt" || @ar.is_cache_staging_entry(entry) {
         continue
       }
       let cache_root = join_path(workspace_root, entry)
