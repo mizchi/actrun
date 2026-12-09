@@ -198,17 +198,23 @@ test "cache_scope_key: a name longer than 200 bytes is a digest of the path" {
 
 ///|
 #cfg(target="native")
-async test "write_cache_metadata: counts saves in the store's sequence, replaced whole" {
+fn cache_wbtest_clear_sequence(scope : String) -> Unit {
+  ignore(exec_remove_tree(cache_sequence_root(scope)))
+}
+
+///|
+#cfg(target="native")
+async test "write_cache_metadata: counts saves beside the stores, not in the entry" {
   let scope = absolute_exec_path("_build/test-workspaces/cache-sequence-wbtest")
-  let store = cache_store_root(scope)
-  ignore(exec_remove_tree(store))
-  ignore(ensure_exec_dir_recursive(store))
+  cache_wbtest_clear_sequence(scope)
   let root = absolute_exec_path("_build/test-workspaces/cache-sequence-staging")
   ignore(exec_remove_tree(root))
   ignore(ensure_exec_dir_recursive(root + "/a"))
   ignore(ensure_exec_dir_recursive(root + "/b"))
   let wrote_a = write_cache_metadata(scope, "k-a", root + "/a")
   let wrote_b = write_cache_metadata(scope, "k-b", root + "/b")
+  let entry_files = @xfs.read_dir(root + "/b").to_owned()
+  entry_files.sort()
   @debug.debug_inspect(
     (
       wrote_a,
@@ -216,12 +222,69 @@ async test "write_cache_metadata: counts saves in the store's sequence, replaced
       read_exec_text(cache_sequence_path(scope)),
       read_exec_text(cache_sequence_metadata_path(root + "/a")),
       read_exec_text(cache_sequence_metadata_path(root + "/b")),
-      @xfs.path_exists(root + "/b/__actrun_sequence.next"),
+      entry_files,
+      @xfs.path_exists(cache_sequence_root(scope) + "/count.next"),
     ),
     content=(
-      #|(true, true, Some("2"), Some("1"), Some("2"), false)
+      #|(
+      #|  true,
+      #|  true,
+      #|  Some("2"),
+      #|  Some("1"),
+      #|  Some("2"),
+      #|  ["__actrun_cache_key.txt", "__actrun_cache_sequence.txt"],
+      #|  false,
+      #|)
     ),
   )
   ignore(exec_remove_tree(root))
-  ignore(exec_remove_tree(store))
+  cache_wbtest_clear_sequence(scope)
+}
+
+///|
+#cfg(target="native")
+async test "next_cache_sequence: concurrent saves get distinct sequences, and the count does not go back" {
+  let scope = absolute_exec_path(
+    "_build/test-workspaces/cache-sequence-concurrent",
+  )
+  cache_wbtest_clear_sequence(scope)
+  let sequences : Array[Int32] = []
+  @async.with_task_group(group => {
+    for _ in 0..<24 {
+      group.spawn_bg(() => {
+        if next_cache_sequence(scope) is Some(sequence) {
+          sequences.push(sequence)
+        }
+      })
+    }
+  })
+  sequences.sort()
+  @debug.debug_inspect(
+    (
+      sequences == Array::makei(24, i => i + 1),
+      read_exec_text(cache_sequence_path(scope)),
+    ),
+    content=(
+      #|(true, Some("24"))
+    ),
+  )
+  cache_wbtest_clear_sequence(scope)
+}
+
+///|
+#cfg(target="native")
+async test "next_cache_sequence: a store that an earlier actrun counted in carries on from its count" {
+  let scope = absolute_exec_path("_build/test-workspaces/cache-sequence-legacy")
+  cache_wbtest_clear_sequence(scope)
+  ignore(write_exec_text(legacy_cache_sequence_path(scope), "7"))
+  let first = next_cache_sequence(scope)
+  let second = next_cache_sequence(scope)
+  @debug.debug_inspect(
+    (first, second),
+    content=(
+      #|(Some(8), Some(9))
+    ),
+  )
+  ignore(exec_remove_tree(cache_store_root(scope)))
+  cache_wbtest_clear_sequence(scope)
 }

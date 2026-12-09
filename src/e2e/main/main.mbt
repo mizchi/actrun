@@ -199,11 +199,11 @@ fn e2e_prepare_copied_dir(
 }
 
 ///|
-/// The one scope's store in a cache root (the saves' staging directory aside),
-/// as actrun named it.
+/// The one scope's store in a cache root (actrun's own directories, of the
+/// saves' staging and of the scopes' counts, aside), as actrun named it.
 fn e2e_single_cache_scope(cache_root : String, context : String) -> String {
   let scopes = e2e_read_dir(cache_root).filter(name => {
-    name != "__actrun_staging"
+    name != "__actrun_staging" && name != "__actrun_sequence"
   })
   e2e_expect_eq(scopes.length().to_string(), "1", context + " cache scopes")
   e2e_join_path(cache_root, scopes[0])

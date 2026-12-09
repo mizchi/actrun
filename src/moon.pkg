@@ -10,6 +10,7 @@ import {
   "moonbitlang/core/string",
   "moonbitlang/async/process",
   "moonbitlang/async/fs" @afs,
+  "moonbitlang/async",
   "moonbitlang/core/bench",
   "moonbitlang/x/crypto",
   "mizchi/bitflow/workflow" @wf,

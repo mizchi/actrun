@@ -6351,7 +6351,7 @@ fn collect_cache_list_records(
   for workspace_key in sorted_dir_entries(cache_root_base) {
     let workspace_root = join_path(cache_root_base, workspace_key)
     if !run_store_is_dir(workspace_root) ||
-      @ar.is_cache_staging_dir(workspace_key) {
+      @ar.is_cache_internal_dir(workspace_key) {
       continue
     }
     for entry in sorted_dir_entries(workspace_root) {
@@ -6480,7 +6480,7 @@ fn prune_empty_workspace_cache_dirs(cache_root_base : String) -> Unit {
   for workspace_key in sorted_dir_entries(cache_root_base) {
     let workspace_dir = join_path(cache_root_base, workspace_key)
     if !run_store_is_dir(workspace_dir) ||
-      @ar.is_cache_staging_dir(workspace_key) {
+      @ar.is_cache_internal_dir(workspace_key) {
       continue
     }
     let entries = sorted_dir_entries(workspace_dir)

@@ -84,3 +84,27 @@ async fn exec_rename_replace(src : String, dst : String) -> Bool {
   }
   true
 }
+
+///|
+/// Run `f` while holding an exclusive lock on the file at `path` (made when
+/// missing), and give what it gives, or None when the lock cannot be had within
+/// about 30 seconds. The lock is the OS's advisory lock (flock), which other
+/// processes and the other jobs of this process alike wait for, and which is
+/// let go when the file is closed, also by a process that dies, so it is never
+/// left held. It is polled rather than waited for in a worker thread, so saves
+/// that wait for it do not take up the threads that the save holding it needs
+/// to finish.
+async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {
+  let file = @afs.open(path, mode=ReadWrite, create_mode=OpenOrCreate) catch {
+    _ => return None
+  }
+  defer file.close()
+  for _ in 0..<3000 {
+    let locked = file.try_lock(Exclusive) catch { _ => return None }
+    if locked {
+      return f()
+    }
+    @async.sleep(10)
+  }
+  None
+}

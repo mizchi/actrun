@@ -4,13 +4,14 @@ fn cache_test_save_job(
   value : String,
   key : String,
   path~ : String = "cache-dir",
+  file~ : String = "cache-dir/value.txt",
 ) -> @actrun.JobSpec {
   @actrun.new_job(
     "save",
     [
       @actrun.new_run_step(
         "write",
-        "mkdir -p cache-dir\nprintf '%s' \{value} > cache-dir/value.txt",
+        "mkdir -p \"$(dirname '\{file}')\"\nprintf '%s' \{value} > '\{file}'",
         shell=Some("bash"),
       ),
       @actrun.new_uses_step("save", "actions/cache/save@v4", with_values={
@@ -24,18 +25,22 @@ fn cache_test_save_job(
 
 ///|
 #cfg(target="native")
-fn cache_test_restore_job(key : String) -> @actrun.JobSpec {
+fn cache_test_restore_job(
+  key : String,
+  path~ : String = "cache-dir",
+  file~ : String = "cache-dir/value.txt",
+) -> @actrun.JobSpec {
   @actrun.new_job(
     "restore",
     [
-      @actrun.new_run_step("clear", "rm -rf cache-dir", shell=Some("bash")),
+      @actrun.new_run_step("clear", "rm -rf '\{path}'", shell=Some("bash")),
       @actrun.new_uses_step("restore", "actions/cache/restore@v4", with_values={
         "key": key,
-        "path": "cache-dir",
+        "path": path,
       }),
       @actrun.new_run_step(
         "verify",
-        "printf '%s|%s' \"${{ steps.restore.outputs.cache-hit }}\" \"$(cat cache-dir/value.txt 2>/dev/null)\"",
+        "printf '%s|%s' \"${{ steps.restore.outputs.cache-hit }}\" \"$(cat '\{file}' 2>/dev/null)\"",
         shell=Some("bash"),
       ),
     ],
@@ -176,6 +181,29 @@ async test "executor: a cache save that fails leaves no entry to restore" {
     cache_test_verified(restored),
     content=(
       #|"false|"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
+async test "executor: a cached file named like the count's temporary is restored" {
+  let workspace = prepare_workspace("executor-cache-sequence-next-file")
+  test_support_remove_tree(executor_test_cache_store_root(workspace))
+  let file = "__actrun_sequence.next"
+  let saved = cache_test_run(
+    [cache_test_save_job("ocean", "next-v1", path=file, file~)],
+    workspace,
+  )
+  let restored = cache_test_run(
+    [cache_test_restore_job("next-v1", path=file, file~)],
+    workspace,
+  )
+  @debug.debug_inspect(saved.ok, content="true")
+  @debug.debug_inspect(
+    cache_test_verified(restored),
+    content=(
+      #|"true|ocean"
     ),
   )
 }

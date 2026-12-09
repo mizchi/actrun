@@ -189,3 +189,13 @@ extern "js" fn js_rename_replace_ffi(src : String, dst : String) -> Bool =
 async fn exec_rename_replace(src : String, dst : String) -> Bool {
   js_rename_replace_ffi(src, dst)
 }
+
+///|
+/// Run `f`, as the native build does under an exclusive lock on `path`. Node
+/// has no file locks, so the JS build runs it unlocked (as it renames without
+/// RENAME_NOREPLACE), which holds while one run at a time saves to a cache.
+#cfg(target="js")
+async fn[T] exec_with_exclusive_lock(path : String, f : async () -> T?) -> T? {
+  ignore(path)
+  f()
+}

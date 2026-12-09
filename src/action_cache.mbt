@@ -48,10 +48,20 @@ fn cache_staging_dir_name() -> String {
 }
 
 ///|
-/// Whether a name in the cache root is the directory of saves in progress (and
-/// of ones that were cut off), not a scope's store.
-pub fn is_cache_staging_dir(name : String) -> Bool {
-  name == cache_staging_dir_name()
+/// Each scope's count of saves is in a directory of its own (named as its store
+/// is) under this directory of the cache root, with the lock that a save holds
+/// while it counts. It is beside the stores for the reason the staging
+/// directory is.
+fn cache_sequence_dir_name() -> String {
+  "__actrun_sequence"
+}
+
+///|
+/// Whether a name in the cache root is one of actrun's own directories (of
+/// saves in progress, and ones that were cut off, or of the scopes' counts),
+/// not a scope's store.
+pub fn is_cache_internal_dir(name : String) -> Bool {
+  name == cache_staging_dir_name() || name == cache_sequence_dir_name()
 }
 
 ///|
@@ -71,7 +81,22 @@ fn cache_store_root(scope_root : String) -> String {
 }
 
 ///|
+fn cache_sequence_root(scope_root : String) -> String {
+  cache_base_root() +
+  "/" +
+  cache_sequence_dir_name() +
+  "/" +
+  cache_scope_key(scope_root)
+}
+
+///|
 fn cache_sequence_path(scope_root : String) -> String {
+  cache_sequence_root(scope_root) + "/count"
+}
+
+///|
+/// Where a store kept its count before the counts moved out of the stores.
+fn legacy_cache_sequence_path(scope_root : String) -> String {
   cache_store_root(scope_root) + "/__actrun_sequence.txt"
 }
 
@@ -108,30 +133,50 @@ fn read_exec_int(path : String) -> Int32? {
 }
 
 ///|
-/// Write a save's key and sequence into its staging directory, and count the
-/// save in the store's sequence.
+/// Count a save in its scope, and give the save's sequence: one more than the
+/// scope's count so far, which ranks its entry above every entry counted
+/// before it. Saves count under a lock, so no two get one sequence, and a save
+/// that is slow to write its count does not set the count back.
+async fn next_cache_sequence(scope_root : String) -> Int32? {
+  let sequence_root = cache_sequence_root(scope_root)
+  if !exec_ensure_dir_shared(sequence_root) {
+    return None
+  }
+  let sequence_path = cache_sequence_path(scope_root)
+  exec_with_exclusive_lock(sequence_root + "/lock", () => {
+    // a store that an earlier actrun counted in carries on from its count
+    let count = match read_exec_int(sequence_path) {
+      Some(count) => count
+      None => read_exec_int(legacy_cache_sequence_path(scope_root)).unwrap_or(0)
+    }
+    let next = count + 1
+    // Replace the count whole: a save that dies while it writes leaves the old
+    // count, not a file cut short (read as no count, which would start the
+    // count over and rank new entries below the old ones).
+    let next_path = sequence_root + "/count.next"
+    if write_exec_text(next_path, next.to_string()) &&
+      exec_rename_replace(next_path, sequence_path) {
+      Some(next)
+    } else {
+      None
+    }
+  })
+}
+
+///|
+/// Write a save's key and sequence into its staging directory.
 async fn write_cache_metadata(
   scope_root : String,
   key : String,
   cache_root : String,
 ) -> Bool {
-  let sequence_path = cache_sequence_path(scope_root)
-  let next_sequence = read_exec_int(sequence_path).unwrap_or(0) + 1
-  // Replace the store's sequence whole, by a rename from this save's own
-  // directory: a save that reads it meanwhile sees the old value or the new
-  // one, never a file cut short (read as 0, which would start the count over
-  // and rank the new entry below the old ones).
-  let next_path = cache_root + "/__actrun_sequence.next"
-  if !write_exec_text(next_path, next_sequence.to_string()) ||
-    !exec_rename_replace(next_path, sequence_path) {
-    return false
-  }
+  guard next_cache_sequence(scope_root) is Some(sequence) else { return false }
   if !write_exec_text(cache_key_metadata_path(cache_root), key) {
     return false
   }
   write_exec_text(
     cache_sequence_metadata_path(cache_root),
-    next_sequence.to_string(),
+    sequence.to_string(),
   )
 }
 
