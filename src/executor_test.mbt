@@ -2713,6 +2713,143 @@ async test "executor: builtin cache action auto-saves on miss and restores on ne
 
 ///|
 #cfg(target="native")
+async test "executor: builtin cache resolves expressions in with: inputs" {
+  let workspace = prepare_workspace("executor-builtin-cache-with-expressions")
+  test_support_remove_tree(executor_test_cache_store_root(workspace))
+
+  let workflow = @actrun.new_workflow("ci", [
+    @actrun.new_job(
+      "save",
+      [
+        @actrun.new_run_step(
+          "write",
+          "mkdir -p cache-dir\nprintf '%s' ocean > cache-dir/value.txt\nprintf 'suffix=%s\\n' ocean >> \"$GITHUB_OUTPUT\"",
+          shell=Some("bash"),
+        ),
+        @actrun.new_uses_step("cache", "actions/cache@v4", with_values={
+          "key": "expr-${{ steps.write.outputs.suffix }}-${{ github.workflow }}",
+          "path": "cache-dir",
+        }),
+      ],
+      defaults=@actrun.new_run_defaults(shell=Some("bash")),
+    ),
+    @actrun.new_job(
+      "restore",
+      [
+        @actrun.new_run_step("clear", "rm -rf cache-dir", shell=Some("bash")),
+        @actrun.new_uses_step("restore_cache", "actions/cache@v4", with_values={
+          "key": "expr-ocean-ci",
+          "path": "cache-dir",
+        }),
+        @actrun.new_run_step(
+          "verify",
+          "printf '%s|%s' \"${{ steps.restore_cache.outputs.cache-hit }}\" \"$(cat cache-dir/value.txt)\"",
+          shell=Some("bash"),
+        ),
+      ],
+      needs=["save"],
+      defaults=@actrun.new_run_defaults(shell=Some("bash")),
+    ),
+  ])
+
+  let lowered = @actrun.lower_push_workflow(workflow)
+  @debug.debug_inspect(lowered.errors, content="[]")
+
+  let report = @actrun.execute_lowered_native(lowered, workspace_root=workspace)
+  @debug.debug_inspect(report.ok, content="true")
+
+  let cache = expect_task_report(report, "save/cache")
+  @debug.debug_inspect(
+    cache.status,
+    content=(
+      #|"success"
+    ),
+  )
+  // the key was saved as expr-ocean-ci: the restore by that literal key is an exact hit
+  let verify = expect_task_report(report, "restore/verify")
+  @debug.debug_inspect(
+    verify.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"true|ocean"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
+async test "executor: operators in with: and env: expressions are evaluated" {
+  let workspace = prepare_workspace("executor-operator-expressions")
+  ensure_dir(workspace + "/.github")
+  ensure_dir(workspace + "/.github/actions")
+  ensure_dir(workspace + "/.github/actions/show")
+  let action_src =
+    #|name: Show
+    #|inputs:
+    #|  flag:
+    #|    default: unset
+    #|  tag:
+    #|    default: unset
+    #|runs:
+    #|  using: composite
+    #|  steps:
+    #|    - id: print
+    #|      run: printf '%s|%s' "$FLAG" "$TAG"
+    #|      shell: bash
+    #|      env:
+    #|        FLAG: ${{ inputs.flag }}
+    #|        TAG: ${{ inputs.tag }}
+  @xfs.write_string_to_file(
+    workspace + "/.github/actions/show/action.yml",
+    action_src,
+  )
+
+  let workflow = @actrun.new_workflow("ci", [
+    @actrun.new_job(
+      "build",
+      [
+        @actrun.new_uses_step("show", "./.github/actions/show", with_values={
+          "flag": "${{ github.workflow == 'ci' }}",
+          "tag": "${{ env.GREETING == 'hello' && 'latest' || 'dev' }}",
+        }),
+        @actrun.new_run_step(
+          "read",
+          "printf '%s|%s|%s' \"$NOT_HELLO\" \"$PICK\" \"$NEGATED\"",
+          shell=Some("bash"),
+          env={
+            "NOT_HELLO": "${{ env.GREETING != 'hello' }}",
+            "PICK": "${{ env.MISSING || env.GREETING }}",
+            "NEGATED": "${{ !env.MISSING }}",
+          },
+        ),
+      ],
+      env={ "GREETING": "hello" },
+    ),
+  ])
+
+  let lowered = @actrun.lower_push_workflow_in_workspace(workflow, workspace)
+  @debug.debug_inspect(lowered.errors, content="[]")
+
+  let report = @actrun.execute_lowered_native(lowered, workspace_root=workspace)
+
+  @debug.debug_inspect(report.ok, content="true")
+  let show = expect_task_report(report, "build/show__print")
+  @debug.debug_inspect(
+    show.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"true|latest"
+    ),
+  )
+  let read = expect_task_report(report, "build/read")
+  @debug.debug_inspect(
+    read.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"false|hello|true"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
 async test "executor: builtin cache action auto-saves across job container jobs" {
   let workspace = prepare_workspace("executor-builtin-cache-container")
   test_support_remove_tree(executor_test_cache_store_root(workspace))
@@ -3390,6 +3527,68 @@ async test "executor: builtin setup-node exposes requested node version output a
     verify.stdout.trim(chars=" \n\r\t").to_owned(),
     content=(
       #|"v20.0.0|v20.0.0"
+    ),
+  )
+}
+
+///|
+#cfg(target="native")
+async test "executor: builtin setup-node shim runs a bare node name found on PATH" {
+  let workspace = prepare_workspace("executor-builtin-setup-node-bare-name")
+  let node_log_path = workspace + "/setup-node-bare-name.log"
+  let fake_node = test_support_prepare_fake_version_node_bin(
+    workspace, node_log_path, "24.9.0",
+  )
+  let fake_dir = executor_test_absolute_path(workspace + "/bin")
+
+  // a shim that execs `node` by name finds itself first on PATH and never stops:
+  // the first shim runs the node found on the job's PATH; the second must not run
+  // the first one's shim (on PATH by then) either
+  let workflow = @actrun.new_workflow("ci", [
+    @actrun.new_job(
+      "build",
+      [
+        @actrun.new_uses_step("setup", "actions/setup-node@v4", with_values={
+          "node-version": "20",
+        }),
+        @actrun.new_run_step(
+          "verify_first",
+          "tail -n 1 \"$(command -v node)\"",
+          shell=Some("bash"),
+        ),
+        @actrun.new_uses_step("setup_again", "actions/setup-node@v4", with_values={
+          "node-version": "22",
+        }),
+        @actrun.new_run_step(
+          "verify_second",
+          "line=$(tail -n 1 \"$(command -v node)\")\ncase \"$line\" in\n  *'/_build/actrun/setup_node/'*) echo shim ;;\n  \"exec '/\"*) echo absolute ;;\n  *) echo \"$line\" ;;\nesac",
+          shell=Some("bash"),
+        ),
+      ],
+      env={
+        "ACTRUN_SETUP_NODE_BIN": "node",
+        "PATH": fake_dir + ":" + @env.get_env_var("PATH").unwrap_or(""),
+      },
+      defaults=@actrun.new_run_defaults(shell=Some("bash")),
+    ),
+  ])
+
+  let lowered = @actrun.lower_push_workflow(workflow)
+  @debug.debug_inspect(lowered.errors, content="[]")
+
+  let report = @actrun.execute_lowered_native(lowered, workspace_root=workspace)
+  @debug.debug_inspect(report.ok, content="true")
+
+  let verify_first = expect_task_report(report, "build/verify_first")
+  @debug.assert_eq(
+    verify_first.stdout.trim(chars=" \n\r\t").to_owned(),
+    "exec '" + fake_node + "' \"$@\"",
+  )
+  let verify_second = expect_task_report(report, "build/verify_second")
+  @debug.debug_inspect(
+    verify_second.stdout.trim(chars=" \n\r\t").to_owned(),
+    content=(
+      #|"absolute"
     ),
   )
 }

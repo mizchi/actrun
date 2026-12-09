@@ -414,3 +414,30 @@ test "is_path_traversal: dot-dot at end" {
 test "is_path_traversal: single dot" {
   @debug.debug_inspect(is_path_traversal("."), content="false")
 }
+
+///|
+test "action_input_env: keeps expressions in with: values for the run, resolves defaults" {
+  let env = action_input_env(
+    {
+      "repository": "${{ github.repository }}",
+      "token": "${{ github.token }}",
+      "fetch-tags": "${{ inputs.depth == 1 }}",
+      "path": "${{ runner.temp }}",
+    },
+    {
+      "key": "deps-${{ hashFiles('package-lock.json') }}",
+      "path": "${{ runner.temp }}/deps",
+    },
+  )
+  // with: values are substituted when the step runs (resolve_plan_env)
+  @debug.assert_eq(
+    env.get("INPUT_KEY"),
+    Some("deps-${{ hashFiles('package-lock.json') }}"),
+  )
+  @debug.assert_eq(env.get("INPUT_PATH"), Some("${{ runner.temp }}/deps"))
+  // unresolved defaults: github.token kept for the executor, comparisons false, others empty
+  @debug.assert_eq(env.get("INPUT_TOKEN"), Some("${{ github.token }}"))
+  @debug.assert_eq(env.get("INPUT_FETCH-TAGS"), Some("false"))
+  @debug.assert_eq(env.get("INPUT_FETCH_TAGS"), Some("false"))
+  @debug.assert_eq(env.get("INPUT_REPOSITORY"), Some(""))
+}

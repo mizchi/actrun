@@ -1413,6 +1413,26 @@ fn resolve_expression_value(
   needs_results : Map[String, String],
   dispatch_inputs : Map[String, String],
 ) -> String {
+  let condition_context = new_if_condition_context(
+    step_outputs=state.step_outputs,
+    step_outcomes=state.step_outcomes,
+    step_conclusions=state.step_conclusions,
+    workspace_root~,
+    env_context~,
+    job_context~,
+    vars_context~,
+    secrets_context~,
+    github_context~,
+    runner_context~,
+    needs_outputs~,
+    needs_results~,
+  )
+  // Before the plain context lookups below, which would read
+  // `github.ref == 'x'` as the name of a github.* value
+  match evaluate_operator_expression(expression, condition_context) {
+    Some(value) => return value
+    None => ()
+  }
   match step_output_expr_name(expression) {
     Some((step_id, output_name)) =>
       return resolve_step_output(state, step_id, output_name)
@@ -1470,24 +1490,7 @@ fn resolve_expression_value(
       return map_get_case_insensitive(runner_context, name).unwrap_or("")
     None => ()
   }
-  match
-    evaluate_string_function_expression(
-      expression,
-      new_if_condition_context(
-        step_outputs=state.step_outputs,
-        step_outcomes=state.step_outcomes,
-        step_conclusions=state.step_conclusions,
-        workspace_root~,
-        env_context~,
-        job_context~,
-        vars_context~,
-        secrets_context~,
-        github_context~,
-        runner_context~,
-        needs_outputs~,
-        needs_results~,
-      ),
-    ) {
+  match evaluate_string_function_expression(expression, condition_context) {
     Some(value) => return value
     None => ()
   }
@@ -1604,8 +1607,15 @@ fn resolve_plan_env(
     for key, value in action_env {
       next[key] = value
     }
+    // Each pass substitutes plan.env again against the last context, so once
+    // a pass changes nothing the later ones would not either (and would
+    // re-run hashFiles() and the like)
+    let settled = next == context
     context = next
     pass += 1
+    if settled {
+      break
+    }
   }
   context
 }
