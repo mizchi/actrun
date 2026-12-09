@@ -120,3 +120,40 @@ test "evaluate_operator_expression: number literals keep their truthiness" {
     ),
   )
 }
+
+///|
+test "function arguments are expressions" {
+  let ctx = new_if_condition_context(env_context={
+    "EMPTY": "",
+    "NAME": "ocean",
+  })
+  @debug.debug_inspect(
+    evaluate_operator_expression(
+      "contains(env.EMPTY || 'fallback', 'fallback') && 'yes' || 'no'", ctx,
+    ),
+    content=(
+      #|Some("yes")
+    ),
+  )
+  @debug.debug_inspect(
+    evaluate_string_function_expression("format('{0}!', env.EMPTY || 'x')", ctx),
+    content=(
+      #|Some("x!")
+    ),
+  )
+  @debug.debug_inspect(
+    evaluate_string_function_expression(
+      "case(env.NAME == 'ocean', 'yes', 'no')", ctx,
+    ),
+    content=(
+      #|Some("yes")
+    ),
+  )
+  // plain arguments as before
+  @debug.debug_inspect(
+    evaluate_string_function_expression("startsWith(env.NAME, 'oc')", ctx),
+    content=(
+      #|Some("true")
+    ),
+  )
+}

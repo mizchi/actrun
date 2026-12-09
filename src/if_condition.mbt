@@ -795,8 +795,8 @@ fn if_expression_function_value(
 ) -> ConditionValue? {
   match if_function_arguments(text, "contains", 2) {
     Some(args) => {
-      let haystack = if_condition_atom_value(args[0], ctx)
-      let needle = if_condition_atom_value(args[1], ctx)
+      let haystack = eval_if_expression_value(args[0], ctx)
+      let needle = eval_if_expression_value(args[1], ctx)
       let matched = match if_condition_value_json(haystack) {
         Array(items) => {
           let mut found = false
@@ -820,10 +820,10 @@ fn if_expression_function_value(
   match if_function_arguments(text, "startsWith", 2) {
     Some(args) => {
       let text_value = if_condition_value_to_string(
-        if_condition_atom_value(args[0], ctx),
+        eval_if_expression_value(args[0], ctx),
       )
       let prefix = if_condition_value_to_string(
-        if_condition_atom_value(args[1], ctx),
+        eval_if_expression_value(args[1], ctx),
       )
       return Some(
         if_condition_value_from_json(
@@ -836,10 +836,10 @@ fn if_expression_function_value(
   match if_function_arguments(text, "endsWith", 2) {
     Some(args) => {
       let text_value = if_condition_value_to_string(
-        if_condition_atom_value(args[0], ctx),
+        eval_if_expression_value(args[0], ctx),
       )
       let suffix = if_condition_value_to_string(
-        if_condition_atom_value(args[1], ctx),
+        eval_if_expression_value(args[1], ctx),
       )
       return Some(
         if_condition_value_from_json(
@@ -852,7 +852,7 @@ fn if_expression_function_value(
   match if_function_arguments(text, "fromJSON", 1) {
     Some(args) => {
       let source = if_condition_value_to_string(
-        if_condition_atom_value(args[0], ctx),
+        eval_if_expression_value(args[0], ctx),
       )
       let json = @json.parse(source) catch { _ => Json::null() }
       return Some(if_condition_value_from_json(json))
@@ -861,7 +861,7 @@ fn if_expression_function_value(
   }
   match if_function_arguments(text, "toJSON", 1) {
     Some(args) => {
-      let value = if_condition_atom_value(args[0], ctx)
+      let value = eval_if_expression_value(args[0], ctx)
       let json_text = Json::stringify(if_condition_value_json(value), indent=2)
       return Some(if_condition_value_from_json(Json::string(json_text)))
     }
@@ -874,14 +874,14 @@ fn if_expression_function_value(
   match if_function_arguments_at_least(text, "format", 1) {
     Some(args) => {
       let fmt_str = if_condition_value_to_string(
-        if_condition_atom_value(args[0], ctx),
+        eval_if_expression_value(args[0], ctx),
       )
       let mut result = fmt_str
       let mut i = 1
       while i < args.length() {
         let placeholder = "{" + (i - 1).to_string() + "}"
         let replacement = if_condition_value_to_string(
-          if_condition_atom_value(args[i], ctx),
+          eval_if_expression_value(args[i], ctx),
         )
         let mut new_result = ""
         let mut search_from = 0
@@ -909,9 +909,9 @@ fn if_expression_function_value(
   }
   match if_function_arguments_at_least(text, "join", 1) {
     Some(args) => {
-      let value = if_condition_atom_value(args[0], ctx)
+      let value = eval_if_expression_value(args[0], ctx)
       let separator = if args.length() >= 2 {
-        if_condition_value_to_string(if_condition_atom_value(args[1], ctx))
+        if_condition_value_to_string(eval_if_expression_value(args[1], ctx))
       } else {
         ","
       }
@@ -941,14 +941,14 @@ fn if_expression_function_value(
       let pair_count = args.length() / 2
       let mut i = 0
       while i < pair_count {
-        let pred = if_condition_atom_value(args[i * 2], ctx)
+        let pred = eval_if_expression_value(args[i * 2], ctx)
         if if_condition_value_truthy(pred) {
-          return Some(if_condition_atom_value(args[i * 2 + 1], ctx))
+          return Some(eval_if_expression_value(args[i * 2 + 1], ctx))
         }
         i += 1
       }
       if has_default {
-        return Some(if_condition_atom_value(args[args.length() - 1], ctx))
+        return Some(eval_if_expression_value(args[args.length() - 1], ctx))
       }
       return Some(if_condition_value_from_json(Json::string("")))
     }
