@@ -9,6 +9,8 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
   "moonbitlang/async/process",
+  "moonbitlang/async/fs" @afs,
+  "moonbitlang/async",
   "moonbitlang/core/bench",
   "moonbitlang/x/crypto",
   "mizchi/bitflow/workflow" @wf,
@@ -34,7 +36,7 @@ warnings = "-0029-0067"
 pkgtype(kind: "library")
 
 options(
-  "native-stub": [ "read_dir_native.c" ],
+  "native-stub": [ "read_dir_native.c", "exclusive_lock_native.c" ],
   link: {
     "js": {
       "exports": [
@@ -55,6 +57,7 @@ options(
     "event_json_test.mbt": [ "native" ],
     "executor_test.mbt": [ "native" ],
     "executor_wbtest.mbt": [ "native" ],
+    "exclusive_lock_wbtest.mbt": [ "native" ],
     "lib_test.mbt": [ "native" ],
     "process_js.mbt": [ "js" ],
     "process_native.mbt": [ "native" ],

@@ -86,8 +86,7 @@ fn prepare_workspace(name : String) -> String raise {
 ///|
 fn executor_test_cache_store_root(workspace : String) -> String {
   executor_test_absolute_path(
-    "_build/actrun/cache/" +
-    workspace.replace_all(old="/", new="__").replace_all(old=":", new="_"),
+    "_build/actrun/cache/" + @actrun.cache_scope_key(workspace),
   )
 }
 

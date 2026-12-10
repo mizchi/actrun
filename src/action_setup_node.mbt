@@ -349,6 +349,7 @@ async fn execute_setup_node_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
+  cache_scope~ : String = "",
 ) -> TaskExecutionResult {
   let cache_input = resolved_plan_env
     .get("INPUT_CACHE")
@@ -465,10 +466,12 @@ async fn execute_setup_node_native(
         plan, workspace_root, "failed to prepare setup-node cache directory",
       )
     }
-    let cache_result = execute_restore_cache_native(plan, workspace_root, {
-      "INPUT_KEY": cache_key,
-      "INPUT_PATH": cache_relative_path,
-    })
+    let cache_result = execute_restore_cache_native(
+      plan,
+      workspace_root,
+      { "INPUT_KEY": cache_key, "INPUT_PATH": cache_relative_path },
+      cache_scope~,
+    )
     if cache_result.report.status != "success" {
       return cache_result
     }
@@ -520,11 +523,12 @@ async fn execute_setup_node_native(
 }
 
 ///|
-fn execute_setup_node_cache_post_native(
+async fn execute_setup_node_cache_post_native(
   plan : TaskPlan,
   workspace_root : String,
   resolved_plan_env : Map[String, String],
   state : JobRuntimeState,
+  cache_scope~ : String = "",
 ) -> TaskRunReport {
   let saved_state = action_scope_state(state, plan.action_scope)
   if saved_state.length() == 0 {
@@ -558,5 +562,6 @@ fn execute_setup_node_cache_post_native(
       "INPUT_KEY": key,
       "INPUT_PATH": path_input,
     }),
+    cache_scope~,
   )
 }
