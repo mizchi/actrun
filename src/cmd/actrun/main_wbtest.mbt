@@ -1309,7 +1309,7 @@ async test "cli: persist run record stores task logs and summaries" {
       #|"cached-run-store"
     ),
   )
-  let workspace_key = run_store_sanitize_id(workspace)
+  let workspace_key = @ar.cache_scope_key(workspace)
   let cache_list_text = format_cache_list_text(
     collect_cache_list_records(cache_root_abs),
   )

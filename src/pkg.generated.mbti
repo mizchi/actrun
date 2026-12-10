@@ -15,6 +15,8 @@ pub fn backend_capabilities_for(String) -> BackendCapabilities
 
 pub fn build_sandboxed_wasmtime_args(WasmSandbox, Map[String, String], String) -> Array[String]
 
+pub fn cache_scope_key(String) -> String
+
 pub fn cleanup_run_temp_files(String) -> Unit
 
 pub fn cleanup_wasm_sandbox(WasmSandbox) -> Unit
@@ -33,7 +35,7 @@ pub async fn dump_workflow_context_json(String, ExecutionPlan, String, PushEvent
 
 pub fn empty_step_result() -> StoreStepResult
 
-pub async fn execute_lowered_native(LoweringResult, workspace_root? : String, push_event? : PushEvent?, event_name? : String, dispatch_inputs? : Map[String, String], nix_mode? : String, nix_packages? : Array[String], sandbox_mode? : String, sandbox_writable? : Array[String], allow_destructive_checkout_clean? : Bool) -> WorkflowRunReport
+pub async fn execute_lowered_native(LoweringResult, workspace_root? : String, push_event? : PushEvent?, event_name? : String, dispatch_inputs? : Map[String, String], nix_mode? : String, nix_packages? : Array[String], sandbox_mode? : String, sandbox_writable? : Array[String], allow_destructive_checkout_clean? : Bool, cache_scope? : String) -> WorkflowRunReport
 
 pub fn extract_add_mask_values(WorkflowRunReport) -> Array[String]
 
@@ -48,6 +50,8 @@ pub fn find_task_run_report(WorkflowRunReport, String) -> TaskRunReport?
 pub fn find_workflow_step_report(WorkflowRunReport, String) -> WorkflowStepReport?
 
 pub fn inspect_wasm_module(Bytes) -> WasmModuleInfo
+
+pub fn is_cache_internal_dir(String) -> Bool
 
 pub fn lower_push_workflow(WorkflowSpec) -> LoweringResult
 

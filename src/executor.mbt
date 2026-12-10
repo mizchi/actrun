@@ -528,6 +528,36 @@ fn absolute_exec_path(path : String) -> String {
 }
 
 ///|
+/// A path without `.` segments, repeated or trailing `/`, and with `..` taken
+/// back, so that one directory has one spelling (`/repo/.` is `/repo`).
+fn normalize_exec_path(path : String) -> String {
+  let absolute = path.has_prefix("/")
+  let parts : Array[String] = []
+  for segment in path.split("/") {
+    let part = segment.to_owned()
+    if part.length() == 0 || part == "." {
+      continue
+    }
+    if part == ".." {
+      match parts.last() {
+        Some(last) if last != ".." => ignore(parts.pop())
+        _ => if !absolute { parts.push(part) }
+      }
+      continue
+    }
+    parts.push(part)
+  }
+  let joined = parts.join("/")
+  if absolute {
+    "/" + joined
+  } else if joined.length() == 0 {
+    "."
+  } else {
+    joined
+  }
+}
+
+///|
 fn trim_exec_output(text : String) -> String {
   text.trim(chars=" \t\n\r").to_owned()
 }
@@ -3580,6 +3610,7 @@ async fn execute_action_plan_native(
   job_containers : Map[String, JobContainerSpec],
   job_services : Map[String, Map[String, JobContainerSpec]],
   allow_destructive_checkout_clean : Bool,
+  cache_scope~ : String = "",
 ) -> TaskExecutionResult {
   guard plan.action is Some(action) else {
     return failure_execution_result(
@@ -3626,12 +3657,21 @@ async fn execute_action_plan_native(
       )
     }
     if action.kind == "setup-node" {
-      return execute_setup_node_native(plan, workspace_root, merged_plan_env)
+      return execute_setup_node_native(
+        plan,
+        workspace_root,
+        merged_plan_env,
+        cache_scope~,
+      )
     }
     if action.kind == "setup-node-cache-post" {
       return builtin_task_result(
         execute_setup_node_cache_post_native(
-          plan, workspace_root, merged_plan_env, state,
+          plan,
+          workspace_root,
+          merged_plan_env,
+          state,
+          cache_scope~,
         ),
       )
     }
@@ -3655,6 +3695,7 @@ async fn execute_action_plan_native(
         merged_plan_env,
         state,
         action.kind,
+        cache_scope~,
       )
     }
     return builtin_task_result(
@@ -4015,6 +4056,7 @@ async fn execute_task_plan_native(
   nix_config~ : NixMode = NixNone,
   sandbox_config~ : SandboxMode = SandboxNone,
   allow_destructive_checkout_clean~ : Bool = false,
+  cache_scope~ : String = "",
 ) -> TaskExecutionResult {
   if plan.kind == "barrier" {
     return {
@@ -4027,8 +4069,17 @@ async fn execute_task_plan_native(
   }
   if plan.kind == "action" {
     return execute_action_plan_native(
-      workflow_name, plan, workspace_root, state, needs_outputs, needs_results, push_event,
-      job_containers, job_services, allow_destructive_checkout_clean,
+      workflow_name,
+      plan,
+      workspace_root,
+      state,
+      needs_outputs,
+      needs_results,
+      push_event,
+      job_containers,
+      job_services,
+      allow_destructive_checkout_clean,
+      cache_scope~,
     )
   }
   guard prepare_step_file_commands(plan.id, workspace_root)
@@ -4174,6 +4225,7 @@ pub async fn execute_lowered_native(
   sandbox_mode~ : String = "",
   sandbox_writable~ : Array[String] = [],
   allow_destructive_checkout_clean~ : Bool = false,
+  cache_scope~ : String = "",
 ) -> WorkflowRunReport {
   let issues = lowered_issues(lowered)
   if issues.length() > 0 {
@@ -4596,6 +4648,7 @@ pub async fn execute_lowered_native(
                 nix_config~,
                 sandbox_config~,
                 allow_destructive_checkout_clean~,
+                cache_scope~,
               )
               let task_finished_at_ms = @env.now()
               let report = {
