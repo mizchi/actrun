@@ -246,7 +246,7 @@ fn resolve_cache_restore_lookup(
     return Exact(key)
   }
   let store_root = cache_store_root(scope_root)
-  let entries = try @xfs.read_dir(store_root) catch {
+  let entries = try read_dir_entries(store_root) catch {
     _ => return Err("failed to inspect cache store")
   } noraise {
     value => value
@@ -529,7 +529,7 @@ fn restore_cache_store_native(
     }
   }
   let cache_root = cache_store_path(scope_root, matched_key)
-  let entries = try @xfs.read_dir(cache_root) catch {
+  let entries = try read_dir_entries(cache_root) catch {
     _ => return Err("failed to inspect cache '\{matched_key}'")
   } noraise {
     value => value
@@ -541,7 +541,7 @@ fn restore_cache_store_native(
     }
     let source = cache_root + "/" + entry
     if entry == "__root__" {
-      let root_entries = try @xfs.read_dir(source) catch {
+      let root_entries = try read_dir_entries(source) catch {
         _ => return Err("failed to inspect cache '\{matched_key}' root")
       } noraise {
         value => value

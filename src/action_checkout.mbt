@@ -117,7 +117,7 @@ fn exec_copy_workspace_snapshot(
   if !ensure_exec_dir_recursive(destination) {
     return false
   }
-  let entries = try @xfs.read_dir(workspace_root) catch {
+  let entries = try read_dir_entries(workspace_root) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -141,7 +141,7 @@ fn exec_prune_sparse_checkout(
   cone_mode : Bool,
 ) -> Bool {
   if exec_is_dir(current) {
-    let entries = try @xfs.read_dir(current) catch {
+    let entries = try read_dir_entries(current) catch {
       _ => []
     } noraise {
       value => value.to_owned()
@@ -320,7 +320,7 @@ fn exec_overwrite_from_clone(src : String, dst : String) -> Bool {
   if !ensure_exec_dir_recursive(dst) {
     return false
   }
-  let entries = try @xfs.read_dir(src) catch {
+  let entries = try read_dir_entries(src) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -342,7 +342,7 @@ fn exec_remove_checkout_contents_preserving_git(root : String) -> Bool {
   if !ensure_exec_dir_recursive(root) {
     return false
   }
-  let entries = try @xfs.read_dir(root) catch {
+  let entries = try read_dir_entries(root) catch {
     _ => []
   } noraise {
     value => value.to_owned()

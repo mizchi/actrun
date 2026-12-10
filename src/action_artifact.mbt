@@ -223,7 +223,7 @@ fn artifact_collect_relative_files(
   files : Array[String],
   include_hidden~ : Bool = false,
 ) -> Unit {
-  let entries = try @xfs.read_dir(current_abs) catch {
+  let entries = try read_dir_entries(current_abs) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -257,7 +257,7 @@ fn artifact_collect_absolute_files(
   current_abs : String,
   files : Array[String],
 ) -> Unit {
-  let entries = try @xfs.read_dir(current_abs) catch {
+  let entries = try read_dir_entries(current_abs) catch {
     _ => []
   } noraise {
     value => value.to_owned()
@@ -540,7 +540,7 @@ fn execute_download_artifact_native(
   }
   if name.length() == 0 {
     let store_root = artifact_store_root(workspace_root)
-    let artifact_entries = try @xfs.read_dir(store_root) catch {
+    let artifact_entries = try read_dir_entries(store_root) catch {
       _ => []
     } noraise {
       value => value.to_owned()
@@ -586,7 +586,7 @@ fn execute_download_artifact_native(
       "download-artifact could not find artifact '\{name}'",
     )
   }
-  let entries = try @xfs.read_dir(artifact_root) catch {
+  let entries = try read_dir_entries(artifact_root) catch {
     _ => []
   } noraise {
     value => value.to_owned()
